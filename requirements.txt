@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-multipart
+celery
+qdrant-client
+sentence-transformers
+huggingface_hub
+pymupdf
+python-docx
+psutil
+torch
+llama-cpp-python
