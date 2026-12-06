@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "DocQA Workflow",
+    "subtitle": "Document in, exam questions out - fully local",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "legend": { "mode": "hidden" },
+    "output": "assets/docqa-workflow.html"
+  },
+  "lanes": [
+    { "id": "ui", "label": "Web UI" },
+    { "id": "api", "label": "FastAPI" },
+    { "id": "llm", "label": "Ollama" },
+    { "id": "pipe", "label": "Pipeline threads" },
+    { "id": "db", "label": "SQLite" }
+  ],
+  "phases": [
+    { "id": "ingest", "label": "Ingest (no LLM)", "fromCol": 0, "toCol": 2 },
+    { "id": "generate", "label": "Outline + questions", "fromCol": 3, "toCol": 5, "variant": "emphasis" }
+  ],
+  "mainPath": ["upload", "validate", "ingest", "extract", "chunk", "chunks_db", "form", "gen_api", "outline", "generate", "finalize", "bank", "export"],
+  "nodes": [
+    { "id": "upload", "lane": "ui", "col": 0, "type": "frontend", "label": "Upload document", "sublabel": "PDF, DOCX, TXT, MD", "tag": "up to 500 MB" },
+    { "id": "form", "lane": "ui", "col": 3, "type": "frontend", "label": "Generate form", "sublabel": "sections, types, count" },
+    { "id": "bank", "lane": "ui", "col": 5, "type": "frontend", "label": "Question bank", "sublabel": "live progress and stats" },
+    { "id": "validate", "lane": "api", "col": 0, "type": "backend", "label": "Validate upload", "sublabel": "type, size, sha256" },
+    { "id": "ingest", "lane": "api", "col": 1, "type": "backend", "label": "Ingest job", "sublabel": "background thread" },
+    { "id": "gen_api", "lane": "api", "col": 3, "type": "backend", "label": "Generate API", "sublabel": "admit job, create run" },
+    { "id": "export", "lane": "api", "col": 5, "type": "backend", "label": "Export run", "sublabel": "HTML or DOCX" },
+    { "id": "ollama", "lane": "llm", "col": 4, "type": "external", "label": "LFM3 via Ollama", "sublabel": "warm-up, JSON calls", "tag": "local only" },
+    { "id": "extract", "lane": "pipe", "col": 1, "type": "backend", "label": "Extract text", "sublabel": "pypdf, python-docx" },
+    { "id": "chunk", "lane": "pipe", "col": 2, "type": "backend", "label": "Chunk text", "sublabel": "numbered chunks" },
+    { "id": "outline", "lane": "pipe", "col": 3, "type": "backend", "label": "Build outline", "sublabel": "first run per document" },
+    { "id": "generate", "lane": "pipe", "col": 4, "type": "backend", "label": "Generate questions", "sublabel": "per section and type", "tag": "retry, validate" },
+    { "id": "finalize", "lane": "pipe", "col": 5, "type": "backend", "label": "Finalize run", "sublabel": "done or cancelled" },
+    { "id": "chunks_db", "lane": "db", "col": 2, "type": "database", "label": "Chunks + FTS5", "sublabel": "document ready" },
+    { "id": "store", "lane": "db", "col": 4, "type": "database", "label": "Outline and questions", "sublabel": "run stats, history" }
+  ],
+  "edges": [
+    { "id": "e-upload", "from": "upload", "to": "validate", "label": "POST /api/documents", "variant": "emphasis" },
+    { "id": "e-validate", "from": "validate", "to": "ingest", "label": "job_id" },
+    { "id": "e-ingest", "from": "ingest", "to": "extract" },
+    { "id": "e-extract", "from": "extract", "to": "chunk", "label": "text" },
+    { "id": "e-chunk", "from": "chunk", "to": "chunks_db", "label": "store chunks" },
+    { "id": "e-ready", "from": "chunks_db", "to": "form", "label": "status ready", "variant": "dashed", "role": "async" },
+    { "id": "e-form", "from": "form", "to": "gen_api", "label": "POST generate", "variant": "emphasis" },
+    { "id": "e-spawn", "from": "gen_api", "to": "outline", "label": "start job" },
+    { "id": "e-outline-llm", "from": "outline", "to": "ollama", "label": "sampled chunks", "variant": "dashed" },
+    { "id": "e-outline-gen", "from": "outline", "to": "generate", "label": "sections", "variant": "emphasis" },
+    { "id": "e-outline-store", "from": "outline", "to": "store", "label": "save outline", "variant": "dashed" },
+    { "id": "e-gen-llm", "from": "generate", "to": "ollama", "label": "JSON batch", "variant": "dashed" },
+    { "id": "e-gen-store", "from": "generate", "to": "store", "label": "insert questions" },
+    { "id": "e-gen-final", "from": "generate", "to": "finalize", "label": "all sections", "variant": "emphasis" },
+    { "id": "e-final-bank", "from": "finalize", "to": "bank", "label": "progress, stats" },
+    { "id": "e-export", "from": "bank", "to": "export", "label": "GET export" }
+  ]
+}

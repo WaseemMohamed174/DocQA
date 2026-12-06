@@ -1,0 +1,6 @@
+# Test environment: only what Test.py needs. Keep this file minimal.
+# The Launcher installs it into the dedicated "test" venv (see CONFIG environments).
+playwright>=1.49
+python-docx>=1.1
+Pillow>=11.0
+pyflakes>=3.2   # D11 (C32): the core guard test_TestPy_no_undefined_names.py needs it

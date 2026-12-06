@@ -1,0 +1,9 @@
+-r ../database/requirements.txt
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+ollama>=0.4
+python-multipart>=0.0.9
+pypdf>=5.1
+python-docx>=1.1

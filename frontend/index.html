@@ -1,0 +1,3174 @@
+<!doctype html>
+<!-- DocQA v2.0.0 UI - one dependency-free file (vanilla CSS/JS, no build step).
+     Theme: "Charcoal Cyan Depth" (dark, default) + "Warm Paper" (light) - STYLE_GUIDE.
+     Five tabs (R7.Q19): Generate / Question bank / Stats / Settings / History. -->
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocQA v2.0.0 - LFM3 Engine</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<style>
+/* ============== [TOKENS] ============== */
+:root {
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --text-xs: 12px; --text-sm: 13px; --text-base: 14.5px; --text-lg: 16px;
+  --text-xl: 18px; --text-2xl: 24px; --text-3xl: 30px;
+  --duration: 180ms; --font-sans: "Cairo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+html[data-theme="dark"] {
+  --bg-gradient: linear-gradient(160deg, #0b1220 0%, #101a2e 45%, #0c1424 100%);
+  --bg-halo: rgba(34, 211, 238, 0.10);
+  --bg-halo-2: rgba(99, 102, 241, 0.10);
+  --bg-grid: rgba(148, 163, 184, 0.05);
+  --color-surface: #1e293b; --color-text: #e2e8f0; --color-muted: #94a3b8;
+  --color-primary: #22d3ee; --color-primary-decor: rgba(34, 211, 238, 0.08);
+  --color-border: #334155; --color-success: #34d399; --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --glow-primary: 0 0 12px rgba(34, 211, 238, 0.30);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25); --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --focus-ring: #22d3ee; --on-primary: #0b1220;
+  /* edits 3+4: ONE alpha for every card (same value in each theme). The opaque
+     --color-surface stays for dialogs / menus / toasts / inputs / sticky bars. */
+  --color-surface-alpha: rgba(30, 41, 59, 0.72);
+  --watermark-opacity: 0.10;
+  /* edit 3: History file cards - a lighter tone than the list card behind them + a
+     soft drop shadow + a thin inset top highlight (shadows paint OUTSIDE the box, so
+     they stay visible whatever the alpha of the background is) */
+  --run-card-bg: linear-gradient(160deg, rgba(71, 85, 105, 0.55), rgba(30, 41, 59, 0.55));
+  --run-card-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --run-card-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(34, 211, 238, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+html[data-theme="light"] {
+  --bg-gradient: linear-gradient(160deg, #faf7f2, #f0e9df);
+  --bg-halo: rgba(14, 116, 144, 0.06);
+  --bg-halo-2: rgba(14, 116, 144, 0.05);
+  --bg-grid: rgba(31, 41, 55, 0.04);
+  --color-surface: #ffffff; --color-text: #1f2937; --color-muted: #575f6b;
+  --color-primary: #0e7490; --color-primary-decor: rgba(34, 211, 238, 0.12);
+  --color-border: #e7e0d6; --color-success: #047857; --color-warning: #b45309;
+  --color-danger: #dc2626;
+  --glow-primary: 0 0 12px rgba(14, 116, 144, 0.35);
+  --shadow-sm: 0 1px 2px rgba(31, 41, 55, 0.06); --shadow-md: 0 4px 14px rgba(31, 41, 55, 0.10);
+  --focus-ring: #0e7490; --on-primary: #ffffff;
+  --color-surface-alpha: rgba(255, 255, 255, 0.72);
+  --watermark-opacity: 0.10;
+  --run-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(240, 233, 223, 0.70));
+  --run-card-shadow: 0 6px 16px rgba(31, 41, 55, 0.14), 0 1px 3px rgba(31, 41, 55, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --run-card-shadow-hover: 0 12px 26px rgba(31, 41, 55, 0.20), 0 0 0 1px rgba(14, 116, 144, 0.30), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* ============== [EDGE GLOW + DOCUMENTS LIST] ============== */
+:root { --glow-edge: rgba(34, 211, 238, 0.38); }
+html[data-theme="light"] { --glow-edge: rgba(14, 116, 144, 0.30); }
+/* no native rubber-band / white overscroll: the page ends where it ends, and a soft
+   edge glow (GNOME / Ubuntu terminal style) says "nothing more this way" instead */
+html, body { overscroll-behavior: none; }
+.edge-glow {
+  position: fixed; height: 56px; pointer-events: none; z-index: 50; opacity: 0;
+  transition: opacity 650ms ease-out;
+}
+.edge-glow.on { opacity: 1; transition: opacity 90ms ease-out; }
+.edge-glow.top { background: radial-gradient(ellipse 75% 100% at 50% 0%, var(--glow-edge) 0%, transparent 100%); }
+.edge-glow.bottom { background: radial-gradient(ellipse 75% 100% at 50% 100%, var(--glow-edge) 0%, transparent 100%); }
+@media (prefers-reduced-motion: reduce) { .edge-glow, .edge-glow.on { transition: none; } }
+.docs-card { width: 100%; }
+.docs-card h3 { margin-block-end: var(--space-3); }
+.docs-list {
+  list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--space-2); overscroll-behavior: none;
+}
+.docs-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+.docs-item.current { border-color: var(--color-primary); box-shadow: var(--glow-primary); }
+.docs-name { flex: 1 1 200px; font-weight: 600; }
+.docs-err { flex: 1 1 100%; color: var(--color-danger); font-size: var(--text-xs); }
+.chip.status-ready { color: var(--color-success); }
+
+/* ============== [BASE] ============== */
+@font-face {
+  font-family: "Cairo"; font-display: swap; font-weight: 200 1000;
+  src: url("/static/fonts/cairo-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Cairo"; font-display: swap; font-weight: 200 1000;
+  src: url("/static/fonts/cairo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153;
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-display: swap; font-weight: 100 800;
+  src: url("/static/fonts/jetbrains-mono.woff2") format("woff2");
+}
+* { box-sizing: border-box; }
+html {
+  /* the gradient lives on the ROOT: the root background propagates to the canvas,
+     so the theme paints EVERY pixel of the document on every engine - a body-scoped
+     background-attachment:fixed is the classic white-bottom-of-the-page bug and the
+     reason pages ended in a white strip on desktop and phones.
+     C21: the GRID layers moved here too - they used to live on a FIXED body::before,
+     which paints only the first viewport, so full-page captures and scrolled bottoms
+     showed a bare strip after ~300px. On the root, the repeating gradients tile
+     across the whole canvas (56px period) in BOTH themes; the halos stay fixed at
+     the top of the page on body::before. */
+  background-image:
+    repeating-linear-gradient(0deg, var(--bg-grid) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, var(--bg-grid) 0 1px, transparent 1px 56px),
+    var(--bg-gradient);
+}
+body {
+  margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.6;
+  transition: color var(--duration) ease;
+}
+body::before {
+  /* C21: halos only now - the grid lives on the root (see above) so it reaches the
+     bottom of the document; the halos stay FIXED at the top of the page by design. */
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(900px 620px at 14% -8%, var(--bg-halo), transparent 62%),
+    radial-gradient(820px 540px at 96% 12%, var(--bg-halo-2), transparent 66%);
+}
+html[dir="rtl"] body { line-height: 1.8; }
+main, .tabbar { position: relative; z-index: 1; }
+/* C33 (D12-a): the header stacks ABOVE the tabbar so the tag menu - which drops
+   from the badge and overlaps the tab row - receives the clicks (the old flat
+   z-index:1 on both made the later-in-DOM tabbar swallow them). */
+header { position: relative; z-index: 2; }
+h1, h2, h3 { font-weight: 800; line-height: 1.3; margin: 0; }
+button { font: inherit; cursor: pointer; }
+/* native controls take the theme surface - a bare input/select renders WHITE on some
+   browsers and reads as a torn hole in the background */
+input, select {
+  font: inherit; color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary); }
+select option { background: var(--color-surface); color: var(--color-text); }
+html { scrollbar-color: var(--color-border) transparent; }
+.mono, .chip, td, .model-badge { overflow-wrap: anywhere; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 999px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); }
+bdi { unicode-bidi: isolate; }
+
+/* ============== [HEADER + TABS] ============== */
+header {
+  display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-6); width: 100%; flex: none;
+}
+.brand { font-size: var(--text-xl); font-weight: 800; letter-spacing: 0.02em; }
+.brand .sub { display: block; font-size: var(--text-xs); color: var(--color-muted); font-weight: 400; }
+.controls { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.model-badge {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  background: var(--color-surface-alpha); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono); font-size: var(--text-sm);
+  box-shadow: var(--glow-primary); transition: box-shadow var(--duration) ease;
+  /* a <button> defaults to black text - the tag now wears the primary (button) colour */
+  color: var(--color-primary);
+}
+.model-badge #model-tag { font-weight: 600; }
+.model-badge .dot, .model-state .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-danger); flex: none; }
+.model-badge .dot.ok, .model-state .dot.ok { background: var(--color-success); }
+/* the model is NOT in memory (not started yet, or finished and unloaded): a red dot that
+   pulses (fades in and out). In memory (.ok): the steady green light, as before. */
+.model-badge .dot:not(.ok), .model-state .dot:not(.ok) { animation: dot-pulse 1.3s ease-in-out infinite; }
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--color-danger); }
+  50% { opacity: 0.18; box-shadow: none; }
+}
+/* reduced-motion: Windows' "show animations" switch turns this on for many people, and the light
+   then looked dead. An opacity fade has NO movement, so it stays - only slower and without glow. */
+@keyframes dot-fade { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.model-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--color-muted);
+  border: 1px solid var(--color-border); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.model-state.loaded { color: var(--color-success); }
+.think-switch { flex: none; display: flex; flex-direction: column; gap: 2px; margin-block-end: var(--space-2); }
+.think-switch-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer; width: fit-content; min-height: 28px; }
+.think-switch-hint { margin: 0; font-size: var(--text-xs); }
+/* C33 (D12-a): the accessible tag menu - a listbox anchored to the badge. Server
+   values never touch innerHTML: the options are built with createElement + textContent. */
+.model-menu-wrap { position: relative; display: inline-flex; }
+.model-menu {
+  position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 40;
+  min-width: 230px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+.model-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; text-align: start;
+  color: var(--color-text); background: transparent;
+}
+.model-option:hover { background: var(--color-primary-decor); }
+.model-option[aria-selected="true"] { color: var(--color-primary); font-weight: 600; }
+.model-option .tick { visibility: hidden; }
+.model-option[aria-selected="true"] .tick { visibility: visible; }
+.model-note { padding: 10px 12px; color: var(--color-muted); font-size: 13px; }
+.icon-btn {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3);
+  color: var(--color-text); transition: border-color var(--duration) ease, transform var(--duration) ease;
+  min-height: 36px;
+}
+.icon-btn:hover { border-color: var(--color-primary); transform: translateY(-1px); }
+.tabbar {
+  display: flex; gap: var(--space-2); width: 100%; flex: none;
+  padding: 0 var(--space-6) var(--space-2); overflow-x: auto; scrollbar-width: thin;
+}
+.tab {
+  background: none; border: none; color: var(--color-muted);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-block-end: 2px solid transparent; white-space: nowrap;
+  transition: color var(--duration) ease, border-color var(--duration) ease;
+}
+.tab[aria-selected="true"] {
+  color: var(--color-primary); border-block-end-color: var(--color-primary);
+  box-shadow: 0 2px 0 -1px var(--glow-primary); text-shadow: 0 0 8px var(--color-primary-decor);
+}
+
+/* ============== [CARDS / SURFACES] ============== */
+/* v2: the shell is exactly one screen tall. <main> takes the rest; the Generate page fits it
+   (main.fit = no scroll at all), the other tabs scroll INSIDE <main> until their own pass. */
+main { width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-6) var(--space-4); }
+main.fit { overflow: hidden; display: flex; flex-direction: column; }
+.card {
+  background: var(--color-surface-alpha); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  padding: var(--space-5); transition: box-shadow var(--duration) ease, border-color var(--duration) ease;
+}
+.card.hoverable:hover { box-shadow: var(--shadow-md); border-color: var(--color-primary); }
+.grid { display: grid; gap: var(--space-5); }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.muted { color: var(--color-muted); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs);
+  border: 1px solid var(--color-border); border-radius: 999px;
+  padding: 2px 10px; color: var(--color-muted);
+}
+.chip.active { color: var(--color-primary); border-color: var(--color-primary); }
+.chip.status-done { color: var(--color-success); }
+.chip.status-failed, .chip.status-cancelled { color: var(--color-danger); }
+.chip.status-running { color: var(--color-warning); }
+
+/* ============== [BUTTONS / FORMS] ============== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+  background: var(--color-surface); color: var(--color-text);
+  padding: var(--space-2) var(--space-4); min-height: 40px;
+  transition: transform var(--duration) ease, box-shadow var(--duration) ease, border-color var(--duration) ease;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn.primary {
+  background: var(--color-primary); color: var(--on-primary);
+  border-color: var(--color-primary); box-shadow: var(--glow-primary); font-weight: 600;
+}
+.btn.danger { color: var(--color-danger); border-color: var(--color-danger); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); margin-block-end: var(--space-4); }
+.field label { font-size: var(--text-sm); font-weight: 600; }
+.field .hint { font-size: var(--text-xs); color: var(--color-muted); }
+.field input[type="number"], .field input[type="text"], .field input[type="search"], .field select {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 40px;
+}
+.field input:focus, .field select:focus { border-color: var(--color-primary); }
+.field.dirty > label::after { content: " •"; color: var(--color-warning); }
+.check-row { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.check-row label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-sm); }
+
+/* ============== [GENERATE TAB] ============== */
+/* (the v2 layout lives in the [GENERATE TAB v2] block below) */
+/* question cards: one under the other, never side by side */
+.q-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.q-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alpha);
+  padding: var(--space-3) var(--space-4); }
+.q-card .q-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-2); }
+.q-card .q-text { font-weight: 600; margin: 0; min-width: 0; }
+.q-card .q-head .chip { flex: none; white-space: nowrap; overflow-wrap: normal; }
+.q-card .q-head .chip.src-chip { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.q-card .q-num { color: var(--color-primary); font-weight: 700; margin-inline-end: var(--space-2); }
+.q-table .q-num { color: var(--color-primary); font-weight: 700; margin-inline-end: var(--space-2); }
+#confirm-text { white-space: pre-line; }
+#confirm-dialog.warn h3 { color: var(--color-danger); }
+.q-card .q-options { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; color: var(--color-muted); }
+.q-card .q-answer { margin-block-start: var(--space-2); color: var(--color-success); font-size: var(--text-sm); }
+.q-card .q-answer b { color: var(--color-muted); font-weight: 600; }
+/* C21 bug: a display:flex on #page-generate overrode the hidden ATTRIBUTE, so the
+   upload card + run form rendered above every other tab. One rule guards all pages. */
+[data-page][hidden] { display: none !important; }
+.upload-card {
+  width: 100%; text-align: center; position: relative;
+  border: 1.5px dashed var(--color-border); border-radius: var(--radius-lg);
+  padding: var(--space-7) var(--space-6); background: var(--color-surface-alpha);
+  transition: border-color var(--duration) ease, box-shadow var(--duration) ease;
+}
+.upload-card.dragover { border-color: var(--color-primary); box-shadow: var(--glow-primary); }
+.upload-card h2 { margin-block-end: var(--space-2); }
+.watermark { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.watermark span {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: clamp(150px, 34vw, 430px); letter-spacing: 0.08em;
+  color: var(--color-primary); opacity: var(--watermark-opacity);
+  font-weight: 800; user-select: none; filter: blur(14px);
+}
+.progress-wrap { width: 100%; }
+.progress-bar {
+  height: 10px; border-radius: 999px; background: var(--color-primary-decor);
+  border: 1px solid var(--color-border); overflow: hidden;
+}
+.progress-bar > div {
+  height: 100%; width: 0%; background: var(--color-primary);
+  box-shadow: var(--glow-primary); transition: width 200ms ease;
+}
+/* point 6a: the model-loading banner sits between the tabs and the page, on every tab */
+.model-banner { flex: none; margin: var(--space-2) var(--space-6) 0; padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-primary); border-radius: var(--radius-sm); background: var(--color-primary-decor);
+  display: flex; flex-direction: column; gap: 6px; }
+.model-banner.error { border-color: var(--color-danger); }
+.model-banner-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); }
+.model-banner .progress-bar { height: 8px; }
+#model-bar { transition: width 500ms ease-out; }
+@media (max-width: 640px) { .model-banner { margin-inline: var(--space-3); } }
+/* point 7: live thinking card + Show thinking toggle (plain text only) */
+.q-card.live { border-color: var(--color-primary); box-shadow: var(--glow-primary); }
+.live-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-2); }
+.live-head b { font-weight: 600; }
+.think-dots { color: var(--color-primary); font-size: var(--text-sm); }
+.think-dots::after { content: "…"; animation: thinkblink 1.1s steps(3, end) infinite; }
+@keyframes thinkblink { 0% { opacity: .2 } 50% { opacity: 1 } 100% { opacity: .2 } }
+.think-box { margin: 0; padding: var(--space-2) var(--space-3); max-height: 140px; overflow-y: auto; overscroll-behavior: contain;
+  white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs); line-height: 1.5; color: var(--color-muted);
+  background: var(--color-primary-decor); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.think-toggle { margin-block-start: var(--space-2); }
+.think-toggle button { min-height: 32px; padding: 2px 12px; border: 1px solid var(--color-border); border-radius: 999px;
+  background: transparent; color: var(--color-primary); cursor: pointer; font-size: var(--text-xs); }
+.think-toggle button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.think-toggle .think-box { margin-block-start: var(--space-2); max-height: 200px; }
+#run-bar, #ingest-bar { transition: width 700ms cubic-bezier(.25,.6,.3,1); }
+.progress-bar.no-anim > div { transition: none; }
+/* segmented question bar: N equal segments, a thin divider between neighbours; a skipped
+   question closes its segment in red. Fill = finished segments + the live call's token share. */
+.progress-bar.segmented { position: relative; height: 12px; }
+.progress-bar.segmented .seg-div { position: absolute; top: 0; bottom: 0; width: 1px; transform: translateX(-0.5px);
+  background: color-mix(in srgb, var(--color-text) 40%, transparent); pointer-events: none; z-index: 2; }
+.progress-bar.segmented .seg-skip { position: absolute; top: 0; bottom: 0; background: var(--color-danger); opacity: 0.85; z-index: 1; pointer-events: none; }
+.run-meta { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-block-start: var(--space-3); }
+
+
+/* ============== [GENERATE TAB v2 - one screen, no page scroll] ============== */
+#page-generate { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.gen-switch { display: none; }
+.gen-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-4); flex: 1 1 auto; min-height: 0; width: 100%;
+}
+.gen-main, .gen-right {
+  display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0;
+  padding: var(--space-4);
+}
+.gen-main { overflow-y: auto; overscroll-behavior: none; }      /* safety net on very short screens only */
+.gen-right { overflow: hidden; }
+.gen-block { width: 100%; flex: none; }
+.gen-block + .gen-block { border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+/* upload: compact, one row */
+.gen-main .upload-card {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; flex: none;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); text-align: start;
+}
+.gen-main .upload-card .upload-text { flex: 1 1 220px; min-width: 0; }
+.gen-main .upload-card h2 { font-size: var(--text-lg); }
+.gen-main .upload-card p { margin: 2px 0 0; font-size: var(--text-xs); }
+.gen-main .upload-card .inline-error { flex: 1 1 100%; margin: 0; }
+/* uploaded documents: a list view that takes the free height of the container */
+.gen-docs { display: flex; flex-direction: column; flex: 1 1 110px; min-height: 72px; width: 100%; }
+.gen-docs h3 { font-size: var(--text-base); margin-block-end: var(--space-2); flex: none; }
+.gen-docs .docs-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+.gen-docs .docs-item { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+/* configure the run: compact grid */
+.run-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-2); }
+.run-head h3 { font-size: var(--text-base); flex: none; }
+.run-head .run-doc { margin: 0; font-size: var(--text-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.run-grid .field, .run-types-field { margin: 0; }
+.run-grid .field label, .run-types-field > label { font-size: var(--text-xs); color: var(--color-muted); }
+.run-grid .field .hint { font-size: 11px; line-height: 1.2; }
+.stepper { display: flex; align-items: stretch; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  overflow: hidden; background: var(--color-surface); }
+.stepper:focus-within { border-color: var(--color-primary); }
+.stepper button { width: 34px; flex: none; border: none; background: transparent; color: var(--color-text); font-size: 17px; line-height: 1; }
+.stepper button:hover { background: var(--color-primary-decor); }
+.stepper input { flex: 1 1 auto; width: 100%; min-width: 0; border: none !important; border-radius: 0; min-height: 36px;
+  padding: 0; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.run-grid select { min-height: 38px; text-align: center; text-align-last: center; }
+.run-types-field { margin-block-start: var(--space-3); }
+.type-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 4px; }
+.type-chips label { position: relative; cursor: pointer; }
+.type-chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.type-chips span {
+  display: inline-flex; align-items: center; justify-content: center; padding: 3px 12px;
+  border: 1px solid var(--color-border); border-radius: 999px; font-size: var(--text-sm); color: var(--color-muted);
+  transition: color var(--duration) ease, border-color var(--duration) ease, background var(--duration) ease;
+}
+.type-chips input:checked + span { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-primary-decor); }
+.type-chips input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.run-note { margin: var(--space-3) 0 var(--space-2); font-size: 11px; line-height: 1.35; }
+.run-footer { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.run-footer .btn.primary { flex: 0 0 auto; min-width: 170px; }
+.run-footer .hint { flex: 1 1 160px; margin: 0; font-size: 11px; }
+/* the generated-questions container owns the live progress + the list view */
+.gen-results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex: none; }
+.gen-right .progress-wrap {
+  flex: none; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-primary-decor);
+}
+.gen-right .run-meta { margin-block-start: 0; gap: var(--space-2) var(--space-3); }
+.gen-notes { flex: none; border: 1px solid var(--color-warning); border-radius: var(--radius-sm); color: var(--color-warning);
+  padding: var(--space-2) var(--space-3); font-size: var(--text-xs); }
+.gen-notes div + div { margin-block-start: 2px; }
+.gen-right .state-banner { padding: var(--space-5) var(--space-3); flex: none; }
+#gen-results-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-inline-end: 4px; overscroll-behavior: none; }
+@media (max-width: 900px) {
+  /* tablet / phone: the two containers become two views of the same screen */
+  .gen-switch { display: flex; gap: var(--space-2); flex: none; margin-block-end: var(--space-2); }
+  .gen-switch button { flex: 1; min-height: 38px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-surface); color: var(--color-muted); }
+  .gen-switch button[aria-pressed="true"] { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-primary-decor); }
+  .gen-layout { grid-template-columns: minmax(0, 1fr); }
+  .gen-layout[data-view="setup"] .gen-right { display: none; }
+  .gen-layout[data-view="results"] .gen-main { display: none; }
+}
+@media (max-width: 560px) {
+  /* phone: every pixel counts - the header keeps one row, the secondary texts step aside */
+  header { padding-block: var(--space-2); gap: var(--space-2); flex-wrap: nowrap; }
+  header .controls { width: auto; margin-inline-start: auto; flex-wrap: nowrap; }
+  .brand .sub { display: none; }
+  .tabbar { padding-block-end: 0; }
+  main { padding-block-start: var(--space-2); }
+  .gen-main, .gen-right { padding: var(--space-3); gap: var(--space-2); }
+  .gen-main .upload-card p, .run-grid .hint, .run-note { display: none; }
+  .gen-main .upload-card h2 { font-size: var(--text-base); }
+  .run-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .run-grid .field label { font-size: 11px; }
+  .stepper button { width: 26px; }
+  .run-types-field { margin-block-start: var(--space-2); }
+  .gen-docs { flex-basis: 90px; min-height: 64px; }
+}
+
+/* ============== [LIST PAGES v2 - Bank / Stats / History: one screen, the list scrolls inside its container] ============== */
+.page-fill { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: var(--space-3); }
+.page-fill > .filter-bar { flex: none; margin: 0; }
+.list-card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); }
+.list-card > h3, .list-card > p, .list-card > .list-head { flex: none; margin: 0; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.list-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: none; padding-inline-end: 4px; }
+.list-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface); }
+/* the hovered card rises 2px and wears a 1px ring + a 28px shadow: the scroll box must leave room
+   above the first row (and beside / below the others) or its top edge is clipped */
+#history-scroll { padding: 20px 14px 28px; }
+.list-scroll .history-grid { align-content: start; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.page-fill .stats-cards { flex: none; margin: 0; gap: var(--space-3); }
+.page-fill .stat-card { padding: var(--space-2) var(--space-3); }
+.page-fill .stat-card .value { font-size: var(--text-xl); }
+@media (max-width: 640px) {
+  .page-fill { gap: var(--space-2); }
+  .page-fill .filter-bar { gap: var(--space-2); }
+  .page-fill .filter-bar { display: grid; grid-template-columns: 1fr 1fr; }
+  .page-fill .filter-bar select { min-width: 0; }
+  .page-fill .filter-bar input[type="search"] { grid-column: 1 / -1; order: -1; }
+  .list-card { padding: var(--space-2) var(--space-3); }
+}
+
+/* ============== [BANK] ============== */
+.filter-bar { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-block-end: var(--space-4); }
+.filter-bar input[type="search"] { flex: 1 1 220px; }
+.q-table { width: 100%; border-collapse: collapse; }
+.q-table th, .q-table td {
+  text-align: start; padding: var(--space-3); border-block-end: 1px solid var(--color-border);
+  vertical-align: top;
+}
+.q-table th { font-size: var(--text-xs); color: var(--color-muted); text-transform: uppercase; }
+/* the bank: every question is a card, the cells (question / type / answer) sit UNDER each other */
+#bank-table, #bank-table tbody { display: block; }
+#bank-table thead { display: none; }
+#bank-table tr { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface-alpha); margin-block-end: var(--space-3); padding: var(--space-2) 0; }
+#bank-table td { display: block; border: none; padding: var(--space-2) var(--space-4); }
+#bank-table td::before { content: attr(data-label); display: block; font-size: var(--text-xs);
+  color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+#bank-table .q-options { list-style: none; margin: var(--space-2) 0 0; padding: 0; color: var(--color-muted); }
+
+/* ============== [STATS] ============== */
+.stats-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-5); margin-block-end: var(--space-5); }
+.history-grid, .stats-cards { min-width: 0; }
+.run-card, .stat-card { min-width: 0; overflow-wrap: anywhere; }
+.run-card .meta, .run-card .actions { flex-wrap: wrap; }
+bdi, .mono { overflow-wrap: anywhere; }
+.stat-card { text-align: center; }
+.stat-card .value { font-family: var(--font-mono); font-size: var(--text-2xl); color: var(--color-primary); }
+.stat-card .label { font-size: var(--text-xs); color: var(--color-muted); margin-block-start: var(--space-1); }
+
+/* ============== [SETTINGS] ============== */
+/* v2 (8+12): Settings = ONE screen. Cards in a grid, long groups scroll INSIDE their card,
+   the action bar is pinned at the bottom of the page. */
+#page-settings { gap: var(--space-3); }
+.settings-body {
+  flex: 1 1 auto; min-height: 0; display: grid; gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+#settings-groups { display: contents; }
+#page-settings .card {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  padding: var(--space-3) var(--space-4); margin: 0;
+}
+#page-settings .card h3 {
+  flex: none; font-size: var(--text-lg); margin: 0 0 var(--space-2); padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+#page-settings [data-testid="settings-group-generation"] { grid-column: 1; grid-row: 1 / span 2; }
+.settings-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-inline-end: 4px; }
+#page-settings .field-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  column-gap: var(--space-2); padding-block: var(--space-2);
+}
+#page-settings .field-row .label-name { font-size: var(--text-sm); }
+#page-settings .field-row .hint { margin-block-start: 2px; font-size: 12.5px; line-height: 1.35; color: var(--color-muted); }
+#page-settings .field-row input, #page-settings .field-row select {
+  width: 104px; min-height: 36px; padding: 2px 8px; text-align: center; text-align-last: center;
+}
+#page-settings .field-row input[type="checkbox"] { width: 20px; min-height: 20px; }
+#page-settings .field-row .btn { min-height: 36px; min-width: 36px; padding: 0 var(--space-2); }
+.settings-actions {
+  display: flex; gap: var(--space-3); align-items: center; flex: none;
+  padding-block: var(--space-2); padding-inline: var(--space-2);
+}
+#page-settings .settings-actions {
+  position: sticky; bottom: 0; z-index: 2; margin: 0;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+}
+#page-settings #reload-banner { flex: none; margin: 0 !important; padding: var(--space-2) var(--space-4); }
+#page-settings .inline-error { flex: none; }
+@media (max-width: 1099px) {
+  .settings-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #page-settings [data-testid="settings-group-generation"] { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 639px) {
+  /* phone: the card grid itself is the scroll container, never the page */
+  #page-settings .field-row input, #page-settings .field-row select, #page-settings .field-row .btn { min-height: 40px; }
+  #page-settings .field-row .btn { min-width: 40px; }
+  .settings-body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; overflow-y: auto; align-content: start; }
+  #page-settings .settings-body .card { min-height: auto; flex: none; overflow: visible; }
+  #page-settings .settings-body .settings-list { flex: none; overflow: visible; min-height: auto; }
+}
+.field-row {
+  display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+.field-row:last-child { border-block-end: none; }
+.field-row .grow { flex: 1; min-width: 0; }
+.field-row input, .field-row select { width: 140px; min-height: 36px; }
+.field-row input[type="checkbox"] { width: auto; }
+.field-row .label-name { font-weight: 600; }
+/* C21: the registry key and the "Default: N" hint each get their OWN line (block) -
+   they no longer glue into one run-on line, in LTR and RTL alike. */
+.field-row .field-key { display: block; font-size: var(--text-xs); color: var(--color-muted); font-weight: 400; }
+.field-row .hint { display: block; margin-block-start: var(--space-1); font-size: var(--text-xs); color: var(--color-muted); }
+.field-row.dirty { box-shadow: inset 3px 0 0 var(--color-warning); }
+[dir="rtl"] .field-row.dirty { box-shadow: inset -3px 0 0 var(--color-warning); }
+.field-row.dirty .grow > label::after { content: " •"; color: var(--color-warning); }
+.field-row.invalid input, .field-row.invalid select { border-color: var(--color-danger); }
+.field-error { color: var(--color-danger); font-size: var(--text-xs); margin-block-start: var(--space-1); }
+.field-warning { color: var(--color-warning); font-size: var(--text-xs); margin-block-start: var(--space-1); }
+.dirty-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px;
+  border: 1px solid var(--color-warning); color: var(--color-warning);
+  border-radius: 999px; padding: 2px 8px; font-size: var(--text-xs); font-weight: 600;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.settings-actions { display: flex; gap: var(--space-3); margin-block-start: var(--space-4); align-items: center; }
+dialog .settings-actions { padding: 0; }
+.reload-error { color: var(--color-danger); font-size: var(--text-sm); margin-block-start: var(--space-2); }
+
+/* ============== [HISTORY / DIALOG / TOAST] ============== */
+.history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: var(--space-5); }
+.run-card .meta { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-block: var(--space-2); }
+.run-card .actions { display: flex; gap: var(--space-2); margin-block-start: var(--space-3); }
+/* edit 3: a History file card reads as a raised object, not just an outlined box */
+.card.run-card {
+  background: var(--run-card-bg); box-shadow: var(--run-card-shadow);
+  transition: box-shadow var(--duration) ease, border-color var(--duration) ease, transform var(--duration) ease;
+}
+.card.run-card.hoverable:hover { box-shadow: var(--run-card-shadow-hover); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .card.run-card.hoverable:hover { transform: none; } }
+dialog {
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface); color: var(--color-text); padding: var(--space-5);
+  max-width: 420px; width: 90%; box-shadow: var(--shadow-md);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.toasts { position: fixed; inset-block-end: var(--space-4); inset-inline-end: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); z-index: 50; }
+.toast {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-md); animation: toast-in 180ms ease;
+}
+.toast.success { border-inline-start: 3px solid var(--color-success); }
+.toast.error { border-inline-start: 3px solid var(--color-danger); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+/* ============== [STATES] ============== */
+.state-banner { text-align: center; padding: var(--space-7); color: var(--color-muted); }
+.state-banner.error { color: var(--color-danger); }
+.hidden { display: none !important; }
+.inline-error { color: var(--color-danger); font-size: var(--text-sm); margin-block-start: var(--space-2); }
+.skeleton { height: 64px; border-radius: var(--radius-md); background: linear-gradient(90deg, var(--color-primary-decor), var(--color-surface), var(--color-primary-decor)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ============== [ALIGNMENT v2 - values sit in the middle of their box; search bars start with a small gap] ============== */
+input, select { text-align: center; text-align-last: center; }
+input[type="search"], .filter-bar input[type="search"], .field input[type="search"] {
+  text-align: start; text-align-last: auto; padding-inline: 12px; min-height: 40px;
+}
+input[type="search"]::placeholder { text-align: start; }
+.chip, .dirty-badge, .model-badge, .icon-btn, .tab, .btn, .stat-card { text-align: center; justify-content: center; }
+#stats-history th, #stats-history td { text-align: center; }
+select option { text-align: center; }
+
+/* ============== [RESPONSIVE + RTL + MOTION] ============== */
+@media (max-width: 1024px) {
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+  .history-grid { grid-template-columns: 1fr; }
+  header, main, .tabbar { padding-inline: var(--space-4); }
+}
+@media (max-width: 640px) {
+  .stats-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 46%), 1fr)); }
+  header .controls { width: 100%; justify-content: flex-start; }
+  main { padding-inline: var(--space-3); }
+  .q-table thead { display: none; }
+  .q-table tr { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-md); margin-block-end: var(--space-3); background: var(--color-surface-alpha); }
+  .q-table td { display: block; border-block-end: none; }
+  .q-table td:not(:last-child) { border-block-end: 1px dashed var(--color-border); }
+  .settings-actions { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* ROOT CAUSE of the "dead" model light: the blanket rule above (equal !important, earlier) also
+     killed the status dot. A slow opacity fade has no movement, so the dots are exempt - this
+     rule comes AFTER the blanket one and is more specific, so it wins. */
+  .model-badge .dot:not(.ok), .model-state .dot:not(.ok) { animation: dot-fade 2.4s ease-in-out infinite !important; }
+}
+</style>
+</head>
+<body>
+<div class="watermark" id="watermark" data-testid="watermark-layer" aria-hidden="true"></div>
+
+<header>
+  <div class="brand">DocQA<span class="sub">v2.0.0 · LFM3 Engine</span></div>
+  <div class="controls">
+    <div class="model-menu-wrap">
+      <button class="model-badge" id="model-badge" data-testid="model-badge" title="LFM3 model" aria-haspopup="listbox" aria-expanded="false">
+        <span class="dot" id="model-dot" data-testid="model-dot"></span>
+        <span id="model-tag">lfm3:1.7b</span>
+      </button>
+      <div class="model-menu hidden" id="model-menu" data-testid="model-menu" role="listbox" aria-label="LFM3 model tags"></div>
+    </div>
+    <button class="icon-btn" id="language-toggle" data-testid="language-toggle" title="Language">AR/EN</button>
+    <button class="icon-btn" id="theme-toggle-header" data-testid="theme-toggle-header" title="Theme">◐</button>
+  </div>
+</header>
+
+<nav class="tabbar" role="tablist" data-testid="tabbar">
+  <button class="tab" role="tab" id="tab-generate" data-testid="tab-generate" aria-selected="true" data-route="#/generate" data-i18n="tab_generate">Generate</button>
+  <button class="tab" role="tab" id="tab-bank" data-testid="tab-bank" aria-selected="false" data-route="#/bank" data-i18n="tab_bank">Question bank</button>
+  <button class="tab" role="tab" id="tab-stats" data-testid="tab-stats" aria-selected="false" data-route="#/stats" data-i18n="tab_stats">Stats</button>
+  <button class="tab" role="tab" id="tab-history" data-testid="tab-history" aria-selected="false" data-route="#/history" data-i18n="tab_history">History</button>
+  <button class="tab" role="tab" id="tab-settings" data-testid="tab-settings" aria-selected="false" data-route="#/settings" data-i18n="tab_settings">Settings</button>
+</nav>
+
+<div class="model-banner hidden" id="model-banner" data-testid="model-banner" role="status" aria-live="polite">
+  <div class="model-banner-row"><span id="model-banner-text" data-testid="model-banner-text">Loading model…</span><span class="mono" id="model-banner-pct" data-testid="model-banner-pct">0%</span></div>
+  <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="model-progress" data-testid="model-progressbar"><div id="model-bar"></div></div>
+</div>
+
+<main id="main">
+  <!-- ============== [GENERATE] ============== -->
+  <section id="page-generate" data-page>
+   <div class="gen-switch" role="group" aria-label="Generate view">
+     <button type="button" id="gen-view-setup" data-view="setup" aria-pressed="true" data-i18n="gen_view_setup">Setup</button>
+     <button type="button" id="gen-view-results" data-view="results" aria-pressed="false" data-i18n="gen_view_results">Results</button>
+   </div>
+   <div class="gen-layout" id="gen-layout" data-view="setup">
+    <!-- ONE container: upload + uploaded documents + configure the run -->
+    <div class="card gen-main" id="gen-main" data-testid="gen-main">
+      <div class="upload-card" id="upload-card" data-testid="upload-card">
+        <div class="upload-text">
+          <h2 data-i18n="upload_title">Turn a document into exam questions</h2>
+          <p class="muted" data-i18n="upload_hint">Drop a PDF, DOCX, TXT, MD (or HTML / ODT / RST) file here (up to 500 MB, any page count) - or pick one.</p>
+        </div>
+        <input type="file" id="upload-input" data-testid="upload-input" accept=".pdf,.docx,.txt,.md,.markdown,.text,.rst,.html,.htm,.odt" hidden>
+        <button class="btn primary" id="upload-button" data-testid="upload-button" data-i18n="upload_choose_file">Choose file</button>
+        <div class="inline-error hidden" id="upload-error" data-testid="upload-error"></div>
+      </div>
+
+      <div class="gen-docs docs-card" id="docs-card" data-testid="docs-card">
+        <h3 data-i18n="docs_title">Uploaded documents</h3>
+        <div id="docs-state" data-testid="docs-state"></div>
+        <ul class="docs-list" id="docs-list" data-testid="docs-list"></ul>
+      </div>
+
+      <div class="gen-block progress-wrap hidden" id="ingest-progress" data-testid="ingest-progress">
+        <div class="run-meta"><span class="chip" id="ingest-stage" data-testid="ingest-stage">extract</span><span class="muted" id="ingest-label"></span></div>
+        <div class="progress-bar" style="margin-block-start: var(--space-2);"><div id="ingest-bar"></div></div>
+      </div>
+
+      <form class="gen-block" id="run-form" data-testid="run-form">
+        <div class="run-head">
+          <h3 data-i18n="run_title">Configure the run</h3>
+          <p class="muted run-doc" id="run-doc-name" data-testid="run-doc-name"></p>
+        </div>
+        <div class="run-grid">
+          <div class="field">
+            <label for="run-sections" data-i18n="run_sections">Sections</label>
+            <div class="stepper">
+              <button type="button" data-target="run-sections" data-dir="-1" aria-label="Decrease">&minus;</button>
+              <input type="number" id="run-sections" data-testid="run-sections" min="1" max="10" value="5">
+              <button type="button" data-target="run-sections" data-dir="1" aria-label="Increase">+</button>
+            </div>
+            <span class="hint" data-i18n="run_sections_hint">Default: 5 · max 10</span>
+          </div>
+          <div class="field">
+            <label for="run-per-section" data-i18n="run_per_section">Questions per section</label>
+            <div class="stepper">
+              <button type="button" data-target="run-per-section" data-dir="-1" aria-label="Decrease">&minus;</button>
+              <input type="number" id="run-per-section" data-testid="run-per-section" min="1" max="5" value="1">
+              <button type="button" data-target="run-per-section" data-dir="1" aria-label="Increase">+</button>
+            </div>
+            <span class="hint" data-i18n="run_per_section_hint">Default: 1 · max 5</span>
+          </div>
+          <div class="field">
+            <label for="run-language" data-i18n="run_language">Question language</label>
+            <select id="run-language" data-testid="run-language">
+              <option value="auto" selected data-i18n="lang_auto">auto</option>
+              <option value="ar">Arabic</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+        <div class="run-types-field">
+          <label data-i18n="run_types">Question types</label>
+          <div class="type-chips" id="run-types">
+            <label><input type="checkbox" data-testid="run-type-mcq" value="mcq" checked><span data-i18n="qtype_mcq">mcq</span></label>
+            <label><input type="checkbox" data-testid="run-type-true_false" value="true_false"><span data-i18n="qtype_true_false">true_false</span></label>
+            <label><input type="checkbox" data-testid="run-type-short_answer" value="short_answer"><span data-i18n="qtype_short_answer">short_answer</span></label>
+            <label><input type="checkbox" data-testid="run-type-essay" value="essay"><span data-i18n="qtype_essay">essay</span></label>
+            <label><input type="checkbox" data-testid="run-type-fill_blank" value="fill_blank"><span data-i18n="qtype_fill_blank">fill_blank</span></label>
+          </div>
+        </div>
+        <p class="hint run-note" data-i18n="run_outline_note">Uploading only stores the file. LFM3 is used when you start generation (the first run for a document also builds its outline).</p>
+        <div class="run-footer">
+          <button class="btn primary" type="submit" id="run-submit" data-testid="run-submit" data-i18n="run_submit">Start generation</button>
+          <p class="hint hidden" id="run-model-hint" data-testid="run-model-hint">The model is still loading - generation starts when it is ready.</p>
+          <p class="hint hidden" id="run-submit-hint" data-testid="run-submit-hint" data-i18n="run_submit_hint">Waiting for the document to finish processing before a run can start.</p>
+        </div>
+        <div class="inline-error hidden" id="run-error" data-testid="run-error"></div>
+      </form>
+    </div>
+
+    <!-- the generated-questions container also owns the live run progress -->
+    <aside class="card gen-right" id="gen-results" data-testid="gen-results">
+      <div class="gen-results-head">
+        <h3 data-i18n="gen_results_title">Generated questions</h3>
+        <span class="chip" id="gen-results-count" data-testid="gen-results-count">0</span>
+      </div>
+      <p class="muted hidden" id="gen-results-file" data-testid="gen-results-file" style="margin:0;font-size:var(--text-sm);overflow-wrap:anywhere"></p>
+      <div class="think-switch" data-testid="think-switch-row">
+        <label class="think-switch-label"><input type="checkbox" id="think-switch" data-testid="think-switch" checked autocomplete="off"><span id="think-switch-text" data-i18n="think_mode_label">Thinking mode</span></label>
+        <p class="muted think-switch-hint" id="think-switch-hint" data-i18n="think_mode_hint">Want faster generation? Turn thinking off.</p>
+      </div>
+      <div class="progress-wrap hidden" id="run-progress" data-testid="run-progress">
+        <div class="run-meta">
+          <span class="chip active" id="run-stage" data-testid="stage-chip">generate</span>
+          <span id="progress-label" data-testid="progress-label">Question 0 of 0</span>
+          <span class="model-state hidden" id="run-model-state" data-testid="run-model-state" role="status"><span id="run-model-state-text"></span></span>
+          <span class="muted" id="elapsed-label" data-testid="elapsed-label">00:00</span>
+          <span class="muted mono" id="tps-label" data-testid="tps-label">0 tok/s</span>
+          <button class="btn danger ghost" id="run-cancel" data-testid="run-cancel" style="margin-inline-start: auto; min-height: 32px;">Cancel</button>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-testid="run-progressbar" style="margin-block-start: var(--space-2);"><div id="run-bar"></div></div>
+        <div class="progress-bar hidden" id="load-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-testid="load-progressbar" style="margin-block-start: var(--space-2);"><div id="load-bar"></div></div>
+      </div>
+      <div class="gen-notes hidden" id="gen-notes" data-testid="gen-notes" role="status"></div>
+      <div id="gen-results-state" class="state-banner" data-testid="gen-results-state" data-i18n="gen_results_empty">Questions appear here as they are generated.</div>
+      <div class="q-stack" id="gen-results-list" data-testid="gen-results-list"></div>
+    </aside>
+   </div>
+  </section>
+
+  <!-- ============== [BANK] ============== -->
+  <section id="page-bank" class="page-fill" data-page hidden>
+    <div class="filter-bar" data-testid="bank-filters">
+      <select id="bank-filter-type" data-testid="bank-filter-type">
+        <option value="" data-i18n="bank_all_types">all types</option>
+        <option value="mcq" data-i18n="qtype_mcq">mcq</option><option value="true_false" data-i18n="qtype_true_false">true_false</option>
+        <option value="short_answer" data-i18n="qtype_short_answer">short_answer</option><option value="essay" data-i18n="qtype_essay">essay</option>
+        <option value="fill_blank" data-i18n="qtype_fill_blank">fill_blank</option>
+      </select>
+      <input type="search" id="bank-filter-search" data-testid="bank-filter-search" placeholder="search questions" data-i18n-placeholder="bank_search_placeholder">
+      <select id="bank-filter-document" data-testid="bank-filter-document"><option value="" data-i18n="bank_all_documents">all documents</option></select>
+    </div>
+    <div class="card list-card" id="bank-card" data-testid="bank-card">
+      <p class="muted hidden" id="bank-showing" data-testid="bank-showing"></p>
+      <div id="bank-state" data-testid="bank-state"></div>
+      <div class="list-scroll" id="bank-scroll" data-testid="bank-scroll">
+        <table class="q-table hidden" id="bank-table" data-testid="bank-table" data-touch-ok="collapsed table grid: cells and rows of ONE table share borders by design (STYLE_GUIDE section 13)">
+          <thead><tr><th data-i18n="bank_question">Question</th><th data-i18n="bank_source">Source file</th><th data-i18n="bank_answer">Answer</th></tr></thead>
+          <tbody id="bank-body" data-testid="bank-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== [STATS] ============== -->
+  <section id="page-stats" class="page-fill" data-page hidden>
+    <div class="stats-cards" data-testid="stats-cards" aria-live="polite">
+      <div class="card stat-card"><div class="value" id="stats-fps" data-testid="stats-fps">0</div><div class="label" data-i18n="stats_fps">UI FPS</div></div>
+      <div class="card stat-card"><div class="value" id="stats-tps" data-testid="stats-tps">0.0</div><div class="label" data-i18n="stats_tps">tokens/sec</div></div>
+      <div class="card stat-card"><div class="value" id="stats-done" data-testid="stats-done">0/0</div><div class="label" data-i18n="stats_done">done / total</div></div>
+      <div class="card stat-card"><div class="value" id="stats-elapsed" data-testid="stats-elapsed">00:00</div><div class="label" data-i18n="stats_elapsed">elapsed</div></div>
+    </div>
+    <div class="card list-card" data-testid="stats-history-wrap">
+      <h3 data-i18n="stats_history">Historical runs</h3>
+      <p class="muted hidden" id="stats-showing" data-testid="stats-showing"></p>
+      <div id="stats-state" data-testid="stats-state"></div>
+      <div class="list-scroll" id="stats-scroll" data-testid="stats-scroll">
+      <table class="q-table" id="stats-history" data-testid="stats-history" data-touch-ok="collapsed table grid: cells and rows of ONE table share borders by design (STYLE_GUIDE section 13)">
+        <thead><tr><th data-i18n="stats_col_run">run</th><th data-i18n="stats_col_model">model</th><th data-i18n="stats_col_tokens">tokens</th><th data-i18n="stats_col_tps">tok/s</th><th data-i18n="stats_col_duration">duration</th><th data-i18n="stats_col_questions">questions</th></tr></thead>
+        <tbody id="stats-history-body" data-testid="stats-history-body"></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== [SETTINGS] ============== -->
+  <section id="page-settings" class="page-fill" data-page hidden>
+    <div class="card hidden" id="reload-banner" data-testid="reload-banner" aria-live="polite">
+      <p id="reload-text" data-testid="reload-warning"></p>
+      <div class="progress-bar" id="reload-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-testid="reload-progressbar"><div id="reload-bar"></div></div>
+      <p id="reload-error" class="reload-error hidden" role="alert" data-testid="reload-error"></p>
+    </div>
+    <div class="settings-body" id="settings-body">
+      <div class="card" data-testid="appearance-card">
+        <h3 data-i18n="settings_group_appearance">Appearance</h3>
+        <div class="settings-list">
+          <div class="field-row">
+            <div class="grow"><label for="theme-select"><strong class="label-name" data-i18n="settings_theme">Theme</strong></label>
+              <span class="hint" data-i18n="settings_theme_hint">Charcoal Cyan Depth (dark) or Warm Paper (light)</span></div>
+            <select id="theme-select" data-testid="theme-toggle">
+              <option value="dark">Dark</option><option value="light">Light</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="grow"><label for="language-select"><strong class="label-name" data-i18n="settings_language">Language</strong></label>
+              <span class="hint" data-i18n="settings_language_hint">Interface language (English or Arabic)</span></div>
+            <select id="language-select" data-testid="language-select">
+              <option value="en">English</option><option value="ar">العربية</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="settings-groups" data-testid="settings-groups"></div>
+    </div>
+    <div class="settings-actions">
+      <span class="dirty-badge hidden" id="settings-dirty-count" data-testid="settings-dirty-count" aria-live="polite">0</span>
+      <button class="btn primary" id="settings-save" data-testid="settings-save" disabled>Save changes</button>
+      <button class="btn" id="settings-reset-all" data-testid="settings-reset-all" data-i18n="settings_reset_all_btn">Reset all</button>
+    </div>
+    <div class="inline-error hidden" id="settings-error" data-testid="settings-error" role="alert"></div>
+  </section>
+
+  <!-- ============== [HISTORY] ============== -->
+  <section id="page-history" class="page-fill" data-page hidden>
+    <div class="card list-card" id="history-card" data-testid="history-card">
+      <p class="muted hidden" id="history-showing" data-testid="history-showing"></p>
+      <div id="history-state" data-testid="history-state"></div>
+      <div class="list-scroll" id="history-scroll" data-testid="history-scroll">
+        <div class="history-grid" id="history-cards" data-testid="history-cards"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="confirm-dialog" data-testid="confirm-dialog">
+  <h3 id="confirm-title">Confirm</h3>
+  <p id="confirm-text" class="muted"></p>
+  <div class="settings-actions">
+    <button class="btn danger" id="confirm-yes" data-testid="confirm-yes">Delete</button>
+    <button class="btn ghost" id="confirm-no" data-testid="confirm-no">Cancel</button>
+  </div>
+</dialog>
+<div class="toasts" id="toasts" data-testid="toasts"></div>
+<script>
+"use strict";
+/* ============== [I18N] ============== */
+const I18N = {
+  en: {
+    upload_title: "Turn a document into exam questions",
+    upload_hint: "Drop a PDF, DOCX, TXT, MD (or HTML / ODT / RST) file here (up to 500 MB, any page count) - or pick one.",
+    upload_choose_file: "Choose file",
+    run_title: "Configure the run", run_sections: "Sections", run_types: "Question types",
+    run_per_section: "Questions per section", run_language: "Question language",
+    run_sections_hint: (d, m) => `Default: ${d} · max ${m}`,
+    run_per_section_hint: (d, m) => `Default: ${d} · max ${m}`,
+    qtype_mcq: "Multiple choice", qtype_true_false: "True/False",
+    qtype_short_answer: "Short answer", qtype_essay: "Essay",
+    qtype_fill_blank: "Fill in the blank", lang_auto: "Auto",
+    bank_all_types: "all types", bank_all_documents: "all documents",
+    bank_search_placeholder: "search questions",
+    bank_showing: (n, m) => `Showing ${n} of ${m}`,
+    history_showing: (n, m) => `Showing ${n} of ${m}`,
+    run_submit: "Start generation", run_submit_hint: "Waiting for the document to finish processing before a run can start.", bank_question: "Question", bank_type: "Type", bank_source: "Source file",
+    q_from_file: "From file", q_from_file_title: "This question was generated from this file",
+    bank_answer: "Answer", stats_fps: "UI FPS", stats_tps: "tokens/sec",
+    stats_done: "done / total", stats_elapsed: "elapsed", stats_history: "Historical runs",
+    // C32 (VIS3/VIS4/VIS5 + D8-d/D10-هـ): the five nav tabs, the stats table headers,
+    // the run-card status labels and the units are i18n keys now; the Default/max
+    // hints take their NUMBERS from GET /api/settings (refreshRunLimits).
+    tab_generate: "Generate", tab_bank: "Question bank", tab_stats: "Stats",
+    tab_settings: "Settings", tab_history: "History",
+    stats_col_run: "run", stats_col_model: "model", stats_col_tokens: "tokens",
+    stats_col_tps: "tok/s", stats_col_duration: "duration", stats_col_questions: "questions",
+    stats_showing: (n, m) => `Showing ${n} of ${m}`,
+    unit_seconds: "s", unit_tps: "tok/s",
+    status_queued: "queued", status_running: "running", status_done: "done",
+    status_failed: "failed", status_cancelled: "cancelled",
+    settings_group_appearance: "Appearance", settings_language: "Language", settings_language_hint: "Interface language (English or Arabic)",
+    settings_theme: "Theme", settings_theme_hint: "Charcoal Cyan Depth (dark) or Warm Paper (light)",
+    empty_bank: "No questions yet - generate a run first.",
+    gen_results_title: "Generated questions",
+    gen_results_empty: "Questions appear here as they are generated.",
+    think_thinking: "Thinking", think_show: "Show thinking", think_hide: "Hide thinking", think_raw: "Raw output",
+    think_unsupported: "This model does not expose its reasoning", think_waiting: "Waiting for thinking to start", write_waiting: "Waiting for the model to start writing",
+    think_done_preparing: "Thinking done · preparing the question", think_writing: "Writing the question",
+    think_retry_cut: "Thinking took too long - restarting this question without thinking",
+    think_retry_on: "Restarting this question from the beginning, with thinking...",
+    think_retry_off: "Restarting this question from the beginning, without thinking...",
+    think_switch_off_title: "Turn thinking off?",
+    think_switch_off_text: "The question the model is writing right now will be STOPPED and restarted from its beginning, without thinking (faster). Everything it has written for this question so far is lost.",
+    think_switch_off_yes: "Turn off & restart question",
+    think_switch_on_title: "Turn thinking on?",
+    think_switch_on_text: "The question the model is writing right now will be STOPPED and restarted from its beginning, WITH thinking (slower, usually better questions). Everything it has written for this question so far is lost.",
+    think_switch_on_yes: "Turn on & restart question",
+    load_stage: "loading model", load_label: (model, pct) => `Ollama is loading ${model}… ${pct}% (estimated)`,
+    think_live_title: "Question",
+    model_loading: "Loading model…", model_reloading: "Reloading model…", model_load_failed: "The model failed to load",
+    model_wait_hint: "The model is still loading - generation starts when it is ready.",
+    gen_tokens: "tokens",
+    gen_view_setup: "Setup", gen_view_results: "Results",
+    empty_history: "No runs yet - start one from Generate.",
+    empty_stats: "No runs recorded yet.",
+    loading: "Loading...",
+    confirm_delete_run: "Delete this run? Its questions and stats are removed too (cascade).",
+    history_delete_title: "Delete run",
+    history_delete_btn: "Delete",
+    history_open_questions: "Questions",
+    history_questions: "questions",
+    export_html: "HTML",
+    export_docx: "DOCX",
+    run_deleted_toast: "run deleted",
+    history_delete_active_hint: "This run is still generating - cancel it first",
+    confirm_cancel: "Cancel",
+    settings_group_generation: "Generation", settings_group_chunking: "Chunking",
+    settings_group_retrieval: "Retrieval", settings_group_evidence: "Evidence", settings_group_model: "Model",
+    settings_default: "Default", settings_range_hint: "range", settings_restart_hint: "restart required",
+    settings_modified: "modified",
+    settings_save: "Save changes", settings_reset_all_btn: "Reset all",
+    settings_reset_field: "Reset to default",
+    settings_reset_all_title: "Reset all", settings_reset_all_text: "Restore every setting to its default?",
+    settings_reset_all_yes: "Reset all",
+    settings_saved: "settings saved", settings_reset_done: "settings reset", worker_reloaded: "worker reloaded",
+    settings_summary_failures: (n, m) => `${n} of ${m} changes failed - fix the marked fields and save again`,
+    settings_error_empty_number: "enter a number before saving",
+    settings_invalid_stored: "stored value was invalid, showing default",
+    settings_compat_hint: "compatibility key (accepts false only)",
+    settings_unsaved_title: "Unsaved changes",
+    settings_unsaved_text: "You have unsaved settings changes. Leave the Settings tab anyway?",
+    settings_unsaved_leave: "Leave", settings_unsaved_stay: "Stay",
+    reload_banner: (names) => `Worker reload required for: ${names}`,
+    reload_component_chunking: "Chunking", reload_component_model: "Model",
+    reload_poll_failed: "the reload status could not be read",
+    reload_failed: "Worker reload failed",
+    settings_label_generation_max_sections: "Max sections",
+    settings_label_generation_max_per_section: "Max per section",
+    settings_label_generation_per_section_default: "Default per section",
+    settings_label_generation_temperature: "Temperature",
+    settings_label_generation_retry_count: "Retry count",
+    settings_label_generation_max_tokens: "Max tokens",
+    settings_label_chunking_chunk_size: "Chunk size",
+    settings_label_chunking_chunk_overlap: "Chunk overlap",
+    settings_label_chunking_min_chunk_chars: "Min chunk chars",
+    settings_label_retrieval_top_k: "Top K",
+    settings_label_evidence_enabled: "Evidence enabled",
+    settings_label_model_name: "Model tag",
+    settings_label_model_num_ctx: "Context window",
+    settings_label_model_ollama_host: "Ollama host",
+    model_badge_title: "LFM3 model",
+    model_badge_unreachable: "LFM3 model - backend unreachable",
+    model_badge_loaded: "LFM3 model - loaded in memory",
+    model_badge_idle: "LFM3 model - not loaded (it loads when a generation starts)",
+    model_state_loading: "Model is loading…",
+    think_mode_label: "Thinking mode", think_mode_hint: "Want faster generation? Turn thinking off.",
+    model_menu_label: "LFM3 model tags",
+    model_menu_empty: "No installed lfm3 tags found",
+    model_menu_unreachable: "Ollama is unreachable - the tag list needs the daemon",
+    model_set_to: (tag) => `model set to ${tag}`,
+    generation_started: "generation started",
+    docs_title: "Uploaded documents", docs_empty: "No documents yet - upload one above.",
+    docs_use: "Use", docs_current: "Selected", docs_delete: "Delete",
+    docs_delete_title: "Delete document", docs_chunks: (n) => `${n} chunks`,
+    confirm_delete_doc_title: "⚠ Delete this file and ALL its questions?",
+    confirm_delete_doc: (name, questions, runs) => `You are about to permanently delete "${name}".\n\n`
+      + `• ${questions} question(s) generated from it will be DELETED from the question bank\n`
+      + `• ${runs} generation run(s) and their history/stats will be DELETED\n`
+      + `• its text index and outline will be removed\n\n`
+      + `This cannot be undone.`,
+    confirm_delete_doc_yes: "Yes, delete the file and its questions",
+    status_uploaded: "uploading", status_ready: "ready", status_outline_ready: "ready",
+    status_deleting: "deleting", upload_started: "uploaded - the file is being read (no model needed)",
+    run_outline_note: "Uploading only stores the file. LFM3 is used when you start generation (the first run for a document also builds its outline).",
+  },
+  ar: {
+    upload_title: "حوّل مستند إلى أسئلة امتحان",
+    upload_hint: "اسحب ملف PDF أو DOCX أو TXT أو MD (أو HTML / ODT / RST) هنا (حتى 500 ميجابايت وبأي عدد صفحات) - أو اختر ملفًا.",
+    upload_choose_file: "اختر ملفًا",
+    run_title: "إعداد التوليد", run_sections: "الأقسام", run_types: "أنواع الأسئلة",
+    run_per_section: "أسئلة لكل قسم", run_language: "لغة الأسئلة",
+    run_sections_hint: (d, m) => `الافتراضي: ${d} · الحد الأقصى ${m}`,
+    run_per_section_hint: (d, m) => `الافتراضي: ${d} · الحد الأقصى ${m}`,
+    qtype_mcq: "اختيار من متعدد", qtype_true_false: "صح أو خطأ",
+    qtype_short_answer: "إجابة قصيرة", qtype_essay: "مقال",
+    qtype_fill_blank: "أكمل الفراغ", lang_auto: "تلقائي",
+    bank_all_types: "كل الأنواع", bank_all_documents: "كل المستندات",
+    bank_search_placeholder: "ابحث في الأسئلة",
+    bank_showing: (n, m) => `عرض ${n} من ${m}`,
+    history_showing: (n, m) => `عرض ${n} من ${m}`,
+    run_submit: "ابدأ التوليد", run_submit_hint: "في انتظار انتهاء معالجة المستند قبل ما يبدأ التوليد.", bank_question: "السؤال", bank_type: "النوع", bank_source: "الملف المصدر",
+    q_from_file: "من ملف", q_from_file_title: "السؤال ده اتولّد من الملف ده",
+    bank_answer: "الإجابة", stats_fps: "أطر/ثانية للواجهة", stats_tps: "رمز/ثانية",
+    stats_done: "منجز / الإجمالي", stats_elapsed: "الزمن المنقضي", stats_history: "السجل التاريخي",
+    tab_generate: "التوليد", tab_bank: "بنك الأسئلة", tab_stats: "الإحصاءات",
+    tab_settings: "الإعدادات", tab_history: "السجل",
+    stats_col_run: "العملية", stats_col_model: "النموذج", stats_col_tokens: "الرموز",
+    stats_col_tps: "رمز/ث", stats_col_duration: "المدة", stats_col_questions: "الأسئلة",
+    stats_showing: (n, m) => `عرض ${n} من ${m}`,
+    unit_seconds: "ث", unit_tps: "رمز/ث",
+    status_queued: "في الانتظار", status_running: "جارٍ", status_done: "منجز",
+    status_failed: "فاشل", status_cancelled: "ملغى",
+    settings_group_appearance: "المظهر", settings_language: "اللغة", settings_language_hint: "لغة الواجهة (الإنجليزية أو العربية)",
+    settings_theme: "الثيم", settings_theme_hint: "Charcoal Cyan Depth (داكن) أو Warm Paper (فاتح)",
+    empty_bank: "لا توجد أسئلة بعد - ابدأ توليدًا أولًا.",
+    gen_results_title: "الأسئلة المُولَّدة",
+    gen_results_empty: "الأسئلة بتظهر هنا أول بأول وهي بتتولّد.",
+    think_thinking: "بيفكّر", think_show: "إظهار التفكير", think_hide: "إخفاء التفكير", think_raw: "الناتج الخام",
+    think_unsupported: "الموديل ده مش بيعرض تفكيره", think_waiting: "في انتظار بدء التفكير", write_waiting: "في انتظار ما الموديل يبدأ الكتابة",
+    think_done_preparing: "تم التفكير · جاري تحضير السؤال", think_writing: "بيكتب السؤال",
+    think_retry_cut: "التفكير طوّل أوي - بنعيد السؤال ده من غير تفكير",
+    think_retry_on: "بنعيد السؤال ده من أوله، بالتفكير...",
+    think_retry_off: "بنعيد السؤال ده من أوله، من غير تفكير...",
+    think_switch_off_title: "تقفل التفكير؟",
+    think_switch_off_text: "السؤال اللي الموديل بيكتبه دلوقتي هيتوقف ويتعاد من أوله من غير تفكير (أسرع). كل اللي اتكتب للسؤال ده لحد دلوقتي هيضيع.",
+    think_switch_off_yes: "اقفل التفكير وأعد السؤال",
+    think_switch_on_title: "تفعّل التفكير؟",
+    think_switch_on_text: "السؤال اللي الموديل بيكتبه دلوقتي هيتوقف ويتعاد من أوله بالتفكير (أبطأ، وغالبًا أسئلة أحسن). كل اللي اتكتب للسؤال ده لحد دلوقتي هيضيع.",
+    think_switch_on_yes: "فعّل التفكير وأعد السؤال",
+    load_stage: "تحميل النموذج", load_label: (model, pct) => `Ollama يحمّل ${model}… ${pct}% (تقدير)`,
+    think_live_title: "السؤال",
+    model_loading: "جاري تحميل الموديل…", model_reloading: "جاري إعادة تحميل الموديل…", model_load_failed: "تعذّر تحميل الموديل",
+    model_wait_hint: "الموديل لسه بيتحمّل - التوليد هيبدأ أول ما يجهز.",
+    gen_tokens: "توكن",
+    gen_view_setup: "الإعداد", gen_view_results: "النتائج",
+    empty_history: "لا توجد عمليات بعد - ابدأ واحدة من تبويب التوليد.",
+    empty_stats: "لا توجد عمليات مسجلة بعد.",
+    loading: "جارِ التحميل...",
+    confirm_delete_run: "حذف هذه العملية؟ سيُحذف أسئلتها وإحصاؤها أيضًا.",
+    history_delete_title: "حذف العملية",
+    history_delete_btn: "حذف",
+    history_open_questions: "الأسئلة",
+    history_questions: "سؤال",
+    export_html: "صفحة ويب",
+    export_docx: "مستند وورد",
+    run_deleted_toast: "تم حذف العملية",
+    history_delete_active_hint: "هذه العملية ما زالت قيد التوليد - ألغِها أولًا",
+    confirm_cancel: "إلغاء",
+    settings_group_generation: "التوليد", settings_group_chunking: "التقسيم",
+    settings_group_retrieval: "الاسترجاع", settings_group_evidence: "الأدلة", settings_group_model: "النموذج",
+    settings_default: "الافتراضي", settings_range_hint: "المدى", settings_restart_hint: "مطلوب إعادة تشغيل",
+    settings_modified: "مُعدّل",
+    settings_save: "حفظ التغييرات", settings_reset_all_btn: "إعادة تعيين الكل",
+    settings_reset_field: "إعادة التعيين إلى الافتراضي",
+    settings_reset_all_title: "إعادة تعيين الكل", settings_reset_all_text: "إعادة كل إعداد إلى قيمته الافتراضية؟",
+    settings_reset_all_yes: "إعادة تعيين الكل",
+    settings_saved: "تم حفظ الإعدادات", settings_reset_done: "تمت إعادة تعيين الإعدادات", worker_reloaded: "تمت إعادة تحميل العامل",
+    settings_summary_failures: (n, m) => `فشل ${n} من ${m} تغييرًا - صحّح الحقول المعلَّمة واحفظ مرة أخرى`,
+    settings_error_empty_number: "أدخل رقمًا قبل الحفظ",
+    settings_invalid_stored: "القيمة المحفوظة كانت غير صالحة، يتم عرض الافتراضي",
+    settings_compat_hint: "مفتاح توافق (يقبل false فقط)",
+    settings_unsaved_title: "تغييرات غير محفوظة",
+    settings_unsaved_text: "لديك تغييرات غير محفوظة في الإعدادات. هل تريد مغادرة تبويب الإعدادات على أي حال؟",
+    settings_unsaved_leave: "مغادرة", settings_unsaved_stay: "البقاء",
+    reload_banner: (names) => `مطلوب إعادة تحميل العامل من أجل: ${names}`,
+    reload_component_chunking: "التقسيم", reload_component_model: "النموذج",
+    reload_poll_failed: "تعذّرت قراءة حالة إعادة التحميل",
+    reload_failed: "فشل إعادة تحميل العامل",
+    settings_label_generation_max_sections: "أقصى عدد الأقسام",
+    settings_label_generation_max_per_section: "أقصى عدد لكل قسم",
+    settings_label_generation_per_section_default: "الافتراضي لكل قسم",
+    settings_label_generation_temperature: "درجة الحرارة",
+    settings_label_generation_retry_count: "عدد المحاولات",
+    settings_label_generation_max_tokens: "أقصى عدد الرموز",
+    settings_label_chunking_chunk_size: "حجم المقطع",
+    settings_label_chunking_chunk_overlap: "تداخل المقاطع",
+    settings_label_chunking_min_chunk_chars: "أقل حروف المقطع",
+    settings_label_retrieval_top_k: "أعلى نتائج",
+    settings_label_evidence_enabled: "تمكين الأدلة",
+    settings_label_model_name: "وسم النموذج",
+    settings_label_model_num_ctx: "نافذة السياق",
+    settings_label_model_ollama_host: "مضيف Ollama",
+    model_badge_title: "موديل LFM3",
+    model_badge_unreachable: "موديل LFM3 - الباك إند مش متاح",
+    model_badge_loaded: "موديل LFM3 - محمّل في الذاكرة",
+    model_badge_idle: "موديل LFM3 - غير محمّل (بيتحمّل أول ما يبدأ التوليد)",
+    model_state_loading: "الموديل بيتحمّل…",
+    think_mode_label: "وضع التفكير", think_mode_hint: "عايز التوليد أسرع؟ اقفل التفكير.",
+    model_menu_label: "تاجات موديل LFM3",
+    model_menu_empty: "مفيش تاجات lfm3 متسطبة",
+    model_menu_unreachable: "مش قادر أوصل لـ Ollama - قايمة التاجات محتاجة الديمون",
+    model_set_to: (tag) => `تم تحويل الموديل إلى ${tag}`,
+    generation_started: "التوليد بدأ",
+    docs_title: "المستندات المرفوعة", docs_empty: "لا توجد مستندات بعد - ارفع مستندًا من الأعلى.",
+    docs_use: "استخدام", docs_current: "المحدد", docs_delete: "حذف",
+    docs_delete_title: "حذف المستند", docs_chunks: (n) => `${n} جزء`,
+    confirm_delete_doc_title: "⚠ تحذف الملف ده وكل أسئلته؟",
+    confirm_delete_doc: (name, questions, runs) => `انت على وشك حذف "${name}" نهائيًا.\n\n`
+      + `• ${questions} سؤال متولّد منه هيتحذفوا من بنك الأسئلة\n`
+      + `• ${runs} عملية توليد وسجلها وإحصائياتها هيتحذفوا\n`
+      + `• فهرس نصه والمخطط بتاعه هيتشالوا\n\n`
+      + `الحذف ده مينفعش يتراجع عنه.`,
+    confirm_delete_doc_yes: "أيوه، احذف الملف وأسئلته",
+    status_uploaded: "جارٍ الرفع", status_ready: "جاهز", status_outline_ready: "جاهز",
+    status_deleting: "جارٍ الحذف", upload_started: "تم الرفع - يجري قراءة الملف (بدون نموذج)",
+    run_outline_note: "الرفع يحفظ الملف فقط. يُستخدم LFM3 عند بدء التوليد (وأول توليد لمستند يبني أيضًا مخطط أقسامه).",
+  },
+};
+// C30 (U3): localStorage is user-writable - only the shipped values are honored.
+function storedLanguage() {
+  const value = localStorage.getItem("ui.language");
+  return value === "ar" || value === "en" ? value : "en";
+}
+let LANG = storedLanguage();
+restoreTheme();
+
+// v2 (point 5): the first letter of every English UI text is a capital. Arabic has no case, so
+// capFirst is a no-op there. A missing key still returns the KEY itself, unchanged (callers compare to it).
+function capFirst(text) {
+  const value = String(text == null ? "" : text);
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+function t(key) {
+  const value = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key];
+  if (value === undefined || value === "") return key;
+  return typeof value === "string" ? capFirst(value) : value;
+}
+function qtypeLabel(qtype) {
+  const key = `qtype_${qtype}`;
+  const label = t(key);
+  return label === key ? capFirst(String(qtype || "").replace(/_/g, " ")) : label;
+}
+
+function tfnKey(el) {
+  // C32 (D10-هـ): a parameterized key (the Default/max hints) renders with the
+  // numbers carried on the element by refreshRunLimits (dataset.hintDefault / .hintMax).
+  const value = t(el.dataset.i18n);
+  if (typeof value !== "function") return value;
+  return value(el.dataset.hintDefault ?? 5, el.dataset.hintMax ?? 10);
+}
+
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = tfnKey(el); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+  });
+  document.getElementById("language-toggle").textContent = LANG === "en" ? "AR/EN" : "EN/AR";
+  document.getElementById("language-select").value = LANG;
+  applyBadgeTitle();   // C33 (D12-c): the badge title follows the language
+  renderRoute();
+}
+
+/* ============== [HTTP LAYER - the only door to the API] ============== */
+async function api(path, options = {}) {
+  const config = { headers: {}, ...options };
+  if (config.body !== undefined && typeof config.body !== "string" && !(config.body instanceof FormData)) {
+    config.headers["Content-Type"] = "application/json";
+    config.body = JSON.stringify(config.body);
+  }
+  const response = await fetch(path, config);
+  let envelope = null;
+  try { envelope = await response.json(); } catch (err) { envelope = null; }
+  if (!response.ok || !envelope || envelope.ok !== true) {
+    const message = envelope && envelope.error && envelope.error.message
+      ? envelope.error.message : `request failed (${response.status})`;
+    throw new Error(message);
+  }
+  return envelope.data;
+}
+
+/* ============== [TOASTS / DIALOG / STATES] ============== */
+function toast(message, kind = "success") {
+  const box = document.createElement("div");
+  box.className = `toast ${kind}`;
+  box.setAttribute("data-testid", "toast");
+  box.textContent = capFirst(message);
+  document.getElementById("toasts").appendChild(box);
+  setTimeout(() => box.remove(), 3500);
+}
+
+function confirmDialog(title, text, yesLabel, kind = "danger", strong = false) {
+  const dialog = document.getElementById("confirm-dialog");
+  dialog.classList.toggle("warn", Boolean(strong));   // strong = red title for destructive, irreversible actions
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-text").textContent = text;
+  const yes = document.getElementById("confirm-yes");
+  yes.textContent = yesLabel || "Delete";
+  yes.className = `btn ${kind}`;
+  document.getElementById("confirm-no").textContent = t("confirm_cancel");
+  dialog.showModal();
+  return new Promise((resolve) => {
+    document.getElementById("confirm-yes").onclick = () => { dialog.close(); resolve(true); };
+    document.getElementById("confirm-no").onclick = () => { dialog.close(); resolve(false); };
+    dialog.oncancel = () => resolve(false);
+  });
+}
+
+function stateBanner(el, text, kind = "") {
+  // C30 (U1): server-derived text (err.message) is DATA - built with the DOM API so
+  // it can never inject markup; the classes stay identical.
+  const banner = document.createElement("div");
+  banner.className = `state-banner ${kind}`;
+  banner.textContent = text;
+  el.replaceChildren(banner);
+}
+
+/* ============== [THEME] ============== */
+// C30 (U3): only the shipped themes are honored - a tampered value falls back to dark.
+const THEMES = ["light", "dark"];
+function applyTheme(theme) {
+  const safe = THEMES.includes(theme) ? theme : THEMES[1];
+  document.documentElement.dataset.theme = safe;
+  document.getElementById("theme-select").value = safe;
+}
+
+async function restoreTheme() {
+  // instant: the last choice the browser saw; the server value wins when it differs
+  const cached = localStorage.getItem("ui.theme");
+  if (cached) applyTheme(cached);
+  try {
+    const data = await api("/api/settings");
+    const theme = data.ui && data.ui.theme;
+    if (theme && theme !== document.documentElement.dataset.theme) applyTheme(theme);
+    localStorage.setItem("ui.theme", document.documentElement.dataset.theme);
+  } catch (err) { /* offline-first: the cached value stays */ }
+}
+
+async function persistAppValue(key, value) {
+  try {
+    await api("/api/settings", { method: "PUT", body: { key, value } });
+  } catch (err) { toast(err.message, "error"); }
+}
+
+/* ============== [WATERMARK] ============== */
+function scatterWatermark() {
+  // ONE giant blurred mark (C12 design change): the repeated scatter is gone
+  const layer = document.getElementById("watermark");
+  layer.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = "DocQA";
+  layer.appendChild(span);
+}
+
+
+/* ============== [ROUTER] ============== */
+const ROUTES = ["generate", "bank", "stats", "history", "settings"];   // Settings is the LAST tab
+let currentRoute = "generate";
+
+function navigate(route) {
+  const target = String(route).replace(/^#\/?/, "") || "generate";
+  location.hash = `#/${target}`;
+}
+
+function renderRoute() {
+  const target = (location.hash.replace("#/", "") || "generate").split("?")[0];
+  currentRoute = ROUTES.includes(target) ? target : "generate";
+  ROUTES.forEach((route) => {
+    const page = document.getElementById(`page-${route}`);
+    if (page) page.hidden = route !== currentRoute;
+    const tab = document.getElementById(`tab-${route}`);
+    if (tab) tab.setAttribute("aria-selected", String(route === currentRoute));
+  });
+  document.getElementById("main").classList.toggle("fit", true);   // v2: no tab ever scrolls the page
+  if (currentRoute === "bank") loadBank();
+  if (currentRoute === "stats") { loadStatsHistory(); wsConnect(); }
+  if (currentRoute === "settings") loadSettings();
+  if (currentRoute === "history") loadHistory();
+  if (currentRoute === "generate") { refreshModelsBadge(); refreshRunLimits(); loadDocuments(); }
+}
+
+/* ============== [GENERATE TAB] ============== */
+let currentDocument = null;
+let activeJobId = null;   // the RUN job (the Cancel button) - an upload never replaces it
+let elapsedTimer = null;
+let runClockStart = null;   // v2: the run clock starts when the model is loaded, not at click time
+let loadShown = 0;          // the model-load bar never goes down
+const jobTimers = { run: null, ingest: null };   // an upload and a generation poll side by side
+
+function setUploadError(message) {
+  const box = document.getElementById("upload-error");
+  box.textContent = message || "";
+  box.classList.toggle("hidden", !message);
+}
+
+async function uploadFile(file) {
+  setUploadError("");
+  if (file.size > 500 * 1024 * 1024) {
+    setUploadError(t("upload_hint"));
+    return;
+  }
+  const form = new FormData();
+  form.append("file", file, file.name);
+  try {
+    const data = await api("/api/documents", { method: "POST", body: form });
+    // a new upload is NEVER selected automatically and never touches the owner's current
+    // selection - the owner picks a file with "Use"
+    toast(data.message || t("upload_started"));
+    loadDocuments();   // the row appears at once (status 'uploading' -> 'ready')
+    if (data.job_id) pollJob(data.job_id, "ingest");
+  } catch (err) { setUploadError(err.message); }
+}
+
+function showRunForm() {
+  const form = document.getElementById("run-form");
+  form.classList.remove("hidden");
+  document.getElementById("run-doc-name").textContent = currentDocument ? currentDocument.name : "";
+}
+
+let docReadyForRun = false;     // the document finished processing
+let modelReadyForRun = true;    // point 6a: false while the worker is loading the model
+
+function setSubmitEnabled(enabled) {
+  // C30 (V2): no generation may start before the ingest job lands 'done'; a failed or
+  // cancelled ingest keeps the button locked with the error visible (the toast).
+  docReadyForRun = !!enabled;
+  applySubmitState();
+}
+
+function applySubmitState() {
+  const enabled = docReadyForRun && modelReadyForRun;
+  const button = document.getElementById("run-submit");
+  button.disabled = !enabled;
+  button.setAttribute("aria-disabled", enabled ? "false" : "true");
+  // the hint names the ACTUAL reason: model first, then the document
+  document.getElementById("run-model-hint").classList.toggle("hidden", modelReadyForRun);
+  document.getElementById("run-submit-hint").classList.toggle("hidden", docReadyForRun || !modelReadyForRun);
+}
+
+/* ============== [MODEL LOADING BANNER] (point 6a) ============== */
+let modelPollTimer = null;
+let modelShownPct = 0;
+
+function renderModelBanner(status) {
+  const banner = document.getElementById("model-banner");
+  const state = String(status.state || "");
+  const loading = state === "starting" || state === "reloading";
+  const failed = state === "error";
+  modelReadyForRun = !loading;
+  applySubmitState();
+  banner.classList.toggle("hidden", !(loading || failed));
+  banner.classList.toggle("error", failed);
+  if (!(loading || failed)) { modelShownPct = 0; return; }
+  const text = failed ? `${t("model_load_failed")}${status.error ? `: ${status.error}` : ""}`
+                      : t(state === "reloading" ? "model_reloading" : "model_loading");
+  document.getElementById("model-banner-text").textContent = capFirst(text);   // textContent only
+  modelShownPct = Math.max(modelShownPct, Math.max(0, Math.min(100, Number(status.progress) || 0)));
+  const shown = failed ? 0 : modelShownPct;
+  document.getElementById("model-banner-pct").textContent = failed ? "" : `${shown}%`;
+  document.getElementById("model-bar").style.width = `${shown}%`;
+  document.getElementById("model-progress").setAttribute("aria-valuenow", String(shown));
+}
+
+async function pollModelStatus() {
+  clearTimeout(modelPollTimer);
+  let again = true;
+  try {
+    const status = await api("/api/settings/reload-status");
+    renderModelBanner(status);
+    again = status.state === "starting" || status.state === "reloading";
+  } catch (err) {
+    again = true;   // the server may still be coming up - keep trying quietly
+  }
+  // ready/error: stop; a Settings save restarts it through watchModelLoad()
+  if (again) modelPollTimer = setTimeout(pollModelStatus, 800);
+}
+
+function watchModelLoad() { modelShownPct = 0; pollModelStatus(); }
+
+/* ============== [GENERATED QUESTIONS PANEL] ============== */
+function thinkingToggle(text) {
+  /* "Show thinking": the stored reasoning of one question, rendered with textContent ONLY */
+  const wrap = document.createElement("div");
+  wrap.className = "think-toggle";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("data-testid", "think-toggle");
+  button.textContent = capFirst(t("think_show"));
+  const box = document.createElement("pre");
+  box.className = "think-box hidden";
+  box.setAttribute("data-testid", "think-text");
+  box.textContent = String(text);
+  button.addEventListener("click", () => {
+    const open = box.classList.toggle("hidden") === false;
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = capFirst(t(open ? "think_hide" : "think_show"));
+  });
+  wrap.append(button, box);
+  return wrap;
+}
+
+function questionCard(q) {
+  const card = document.createElement("article");
+  card.className = "q-card";
+  card.setAttribute("data-testid", `gen-question-${q.id}`);
+  const head = document.createElement("div");
+  head.className = "q-head";
+  const text = document.createElement("p");
+  text.className = "q-text";
+  const num = document.createElement("span");
+  num.className = "q-num";
+  num.setAttribute("data-testid", "q-num");
+  num.textContent = `${q.seq || ""}.`;
+  text.append(num, document.createTextNode(q.question));
+  const chip = document.createElement("span");
+  chip.className = "chip src-chip";
+  chip.setAttribute("data-testid", "q-source");
+  chip.title = t("q_from_file_title");
+  chip.textContent = `${t("q_from_file")}: ${q.document_name || "?"}`;   // textContent only - a file name is DATA
+  head.append(text, chip);
+  card.appendChild(head);
+  let options = [];
+  if (q.options) { try { options = JSON.parse(q.options); } catch (err) { options = []; } }
+  if (options.length) {
+    const list = document.createElement("ul");
+    list.className = "q-options";
+    options.forEach((option) => { const li = document.createElement("li"); li.textContent = String(option); list.appendChild(li); });
+    card.appendChild(list);
+  }
+  const answer = document.createElement("div");
+  answer.className = "q-answer";
+  const label = document.createElement("b");
+  label.textContent = `${t("bank_answer")}: `;
+  answer.append(label, document.createTextNode(String(q.answer == null ? "" : q.answer)));
+  card.appendChild(answer);
+  if (q.thinking) card.appendChild(thinkingToggle(q.thinking));
+  return card;
+}
+
+const genFeed = { runId: null, lastId: 0, count: 0, busy: false };
+
+function setGenFile(name) {
+  /* the Generated-questions header names the file the questions come from (textContent: a name is DATA) */
+  const el = document.getElementById("gen-results-file");
+  el.textContent = name ? `${t("q_from_file")}: ${name}` : "";
+  el.classList.toggle("hidden", !name);
+}
+
+function resetGenFeed(runId) {
+  genFeed.runId = runId; genFeed.lastId = 0; genFeed.count = 0;
+  document.getElementById("gen-results-list").replaceChildren();
+  document.getElementById("gen-results-count").textContent = "0";
+  document.getElementById("gen-results-state").classList.remove("hidden");
+}
+
+async function refreshGenFeed(runId) {
+  if (!runId || genFeed.busy) return;
+  if (genFeed.runId !== runId) resetGenFeed(runId);
+  genFeed.busy = true;
+  try {
+    const data = await api(`/api/runs/${runId}/questions?after=${genFeed.lastId}`);
+    if (genFeed.runId !== runId) return;
+    const list = document.getElementById("gen-results-list");
+    // point 7: newest first - the live card (if any) stays on top, finished cards go right under it
+    if (data.items && data.items.length && data.items[0].document_name) setGenFile(data.items[0].document_name);
+    (data.items || []).forEach((q) => {
+      const live = document.getElementById("live-card");
+      list.insertBefore(questionCard(q), live ? live.nextSibling : list.firstChild);
+      genFeed.lastId = Math.max(genFeed.lastId, q.id);
+    });
+    genFeed.count = data.total || genFeed.count;
+    document.getElementById("gen-results-count").textContent = String(genFeed.count);
+    if (genFeed.count) document.getElementById("gen-results-state").classList.add("hidden");
+  } catch (err) { /* the next tick retries */ }
+  finally { genFeed.busy = false; }
+}
+
+function removeLiveCard() {
+  const card = document.getElementById("live-card");
+  if (card) card.remove();
+}
+
+function renderLiveCard(job) {
+  /* point 7: the question being written right now - streamed reasoning (textContent only) */
+  const live = job.live;
+  const running = ["queued", "running"].includes(job.status);
+  if (!running || !live || job.stage !== "generate") { removeLiveCard(); return; }
+  const list = document.getElementById("gen-results-list");
+  let card = document.getElementById("live-card");
+  if (!card) {
+    card = document.createElement("article");
+    card.id = "live-card";
+    card.className = "q-card live";
+    card.setAttribute("data-testid", "live-card");
+    const head = document.createElement("div"); head.className = "live-head";
+    const title = document.createElement("b"); title.id = "live-title";
+    const dots = document.createElement("span"); dots.className = "think-dots"; dots.id = "live-dots";
+    head.append(title, dots);
+    const box = document.createElement("pre"); box.className = "think-box"; box.id = "live-think"; box.setAttribute("data-testid", "live-think");
+    card.append(head, box);
+    list.prepend(card);
+    document.getElementById("gen-results-state").classList.add("hidden");
+  }
+  const mode = live.thinking_mode;
+  const reasoning = String(live.thinking || "");
+  const raw = String(live.raw_output || "");
+  const phase = live.call_phase || "idle";
+  let body; let label;
+  if (phase === "waiting" && live.retry_reason) {
+    // the same question starts again: say WHY instead of showing an empty / vanished box
+    body = live.retry_reason === "cut" ? t("think_retry_cut")
+      : t(live.thinking_enabled ? "think_retry_on" : "think_retry_off");
+    label = t(live.retry_reason === "cut" || !live.thinking_enabled ? "think_writing" : "think_thinking");
+  } else if (phase === "waiting" || phase === "idle") {
+    if (mode === "unsupported" && !live.call_thinking) { body = t("think_unsupported"); label = t("think_raw"); }
+    else if (live.call_thinking) { body = t("think_waiting"); label = t("think_thinking"); }
+    else { body = t("write_waiting"); label = t("think_writing"); }
+  } else if (phase === "thinking") { body = reasoning; label = t("think_thinking"); }
+  else if (phase === "answering") {
+    // the reasoning is DONE: keep it on screen and say what happens now (no more silent pause)
+    body = reasoning; label = t("think_done_preparing");
+  } else { body = raw || t("write_waiting"); label = t("think_writing"); }   // thinking off: the model's own output
+  const index = Number(live.current_question_index) || (Number(job.done_units) + 1);
+  document.getElementById("live-title").textContent = `${capFirst(t("think_live_title"))} ${index} / ${job.total_units || "?"} · ${capFirst(label)}`;
+  document.getElementById("live-dots").textContent = "";
+  const box = document.getElementById("live-think");
+  if (box.textContent !== body) {
+    const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.textContent = body;   // plain text only - never innerHTML
+    if (nearEnd) box.scrollTop = box.scrollHeight;   // auto-scroll to the last line
+  }
+}
+
+function renderModelLoad(job, live) {
+  /* v2: while Ollama loads the model the run shows ONLY a load bar (+ its estimated percent);
+     the clock, tok/s and token counter stay off until the first real stage begins. */
+  const ml = live && live.phase === "loading_model" ? live.model_load : null;
+  const loadBox = document.getElementById("load-progress");
+  const runBox = document.getElementById("run-bar").parentElement;
+  const active = Boolean(ml) && job.status !== "done";
+  loadBox.classList.toggle("hidden", !active);
+  runBox.classList.toggle("hidden", active);
+  if (active) {
+    loadShown = Math.max(loadShown, Number(ml.percent) || 0);
+    document.getElementById("load-bar").style.width = `${loadShown}%`;
+    loadBox.setAttribute("aria-valuenow", String(loadShown));
+    document.getElementById("progress-label").textContent = tfn("load_label", ml.model || "", loadShown);
+    document.getElementById("elapsed-label").textContent = "—";
+    document.getElementById("tps-label").textContent = "—";
+    return true;
+  }
+  if (live && live.run_elapsed !== null && live.run_elapsed !== undefined && runClockStart === null) {
+    runClockStart = Date.now() - Number(live.run_elapsed) * 1000;   // survives a page refresh
+    document.getElementById("elapsed-label").textContent = fmtElapsed(Date.now() - runClockStart);
+  }
+  return false;
+}
+
+let lastModelPhase = null;
+
+function renderModelState(live) {
+  /* the chip beside "Generating question...": the model is loading (red pulse), then loaded (green) */
+  const chip = document.getElementById("run-model-state");
+  if (!live || !live.phase) { chip.classList.add("hidden"); lastModelPhase = null; return; }
+  const loading = live.phase === "loading_model";
+  // text ONLY while the model is loading (the light beside the model name already pulses);
+  // once it is loaded the chip disappears - nothing to announce
+  chip.classList.toggle("hidden", !loading);
+  document.getElementById("run-model-state-text").textContent = loading ? t("model_state_loading") : "";
+  if (lastModelPhase !== null && (lastModelPhase === "loading_model") !== loading) refreshModelsBadge();   // the badge dot follows at once
+  lastModelPhase = live.phase;
+}
+
+let questionInFlight = false;   // true while the model is streaming a question (the switch then asks first)
+
+function renderLiveJob(job) {
+  const live = job.live;
+  questionInFlight = Boolean(live && live.generating && job.stage === "generate"
+    && ["queued", "running"].includes(job.status) && live.phase !== "loading_model");
+  if (live && typeof live.thinking_enabled === "boolean") {   // a refresh mid-run keeps the switch honest
+    const sw = document.getElementById("think-switch");
+    if (Date.now() > thinkSwitchLockUntil && !document.getElementById("confirm-dialog").open
+        && sw.checked !== live.thinking_enabled) sw.checked = live.thinking_enabled;
+  }
+  renderModelState(live);
+  const loading = renderModelLoad(job, live);
+  if (loading) removeLiveCard(); else renderLiveCard(job);   // no "thinking" card before the model exists
+  if (live) {
+    if (!loading && live.phase) {
+      document.getElementById("tps-label").textContent = `${Number(live.tokens_per_sec || 0).toFixed(1)} tok/s · ${live.tokens} ${t("gen_tokens")}`;
+    }
+    const notes = document.getElementById("gen-notes");
+    notes.replaceChildren(...(live.notes || []).slice(-4).map((line) => { const d = document.createElement("div"); d.textContent = `⚠ ${line}`; return d; }));
+    notes.classList.toggle("hidden", !(live.notes || []).length);
+  }
+}
+
+async function loadLatestGenResults() {
+  if (genFeed.runId) return;
+  try {
+    const runs = await api("/api/runs?limit=1");
+    const latest = runs && runs.items && runs.items[0];
+    if (latest) { setGenFile(latest.filename); await refreshGenFeed(latest.id); }
+    else { resetGenFeed(null); setGenFile(""); }   // e.g. the last file was deleted: nothing left to show
+  } catch (err) { /* nothing to show yet */ }
+}
+
+function pollJob(jobId, kind) {
+  if (kind === "run") activeJobId = jobId;
+  const storeKey = kind === "run" ? "docqa.activeJob" : "docqa.activeIngest";
+  // C30 (V4): the job identity survives a refresh in sessionStorage (session-only:
+  // a new browser session must NOT resurrect an old job's UI) - validated on resume.
+  try { sessionStorage.setItem(storeKey, JSON.stringify({ job_id: jobId, kind })); } catch (err) {}
+  const wrap = document.getElementById(kind === "ingest" ? "ingest-progress" : "run-progress");
+  wrap.classList.remove("hidden");
+  const startedAt = Date.now();
+  // point 6: the displayed value NEVER decreases within a job - a new job (new pollJob
+  // call) is the only thing that starts from 0 again
+  let shownPct = 0;
+  let segShown = 0;
+  if (kind === "run") clearSegments(document.getElementById("run-bar").parentElement);
+  const bar = document.getElementById(kind === "ingest" ? "ingest-bar" : "run-bar");
+  const barBox = bar.parentElement;
+  barBox.classList.add("no-anim"); bar.style.width = "0%"; void bar.offsetWidth; barBox.classList.remove("no-anim");
+  if (kind === "run") {
+    runClockStart = null; loadShown = 0;
+    document.getElementById("run-model-state").classList.add("hidden"); lastModelPhase = null;
+    document.getElementById("elapsed-label").textContent = "—";
+    document.getElementById("tps-label").textContent = "—";
+    document.getElementById("load-progress").classList.add("hidden");
+    barBox.classList.remove("hidden");
+    clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(() => {
+      if (runClockStart !== null) document.getElementById("elapsed-label").textContent = fmtElapsed(Date.now() - runClockStart);
+    }, 1000);
+  }
+  clearInterval(jobTimers[kind]);
+  let pollFailures = 0;   // C30 (V3): one failed poll never freezes the progress silently
+  jobTimers[kind] = setInterval(async () => {
+    try {
+      const job = await api(`/api/jobs/${jobId}`);
+      pollFailures = 0;
+      if (kind === "ingest") {
+        document.getElementById("ingest-stage").textContent = capFirst(job.stage || "");
+        shownPct = Math.max(shownPct, Number(job.progress) || 0);
+        document.getElementById("ingest-label").textContent = `${shownPct}%`;
+        document.getElementById("ingest-bar").style.width = `${shownPct}%`;
+      } else {
+        document.getElementById("run-stage").textContent = capFirst(String(job.stage || "").replace(/_/g, " "));
+        document.getElementById("progress-label").textContent = capFirst(job.question_label || "");
+        const seg = job.live && job.live.segments;
+        const segPct = (seg && job.stage === "generate") ? renderSegments(barBox, bar, seg, job.status === "done") : false;
+        if (segPct === false) {
+          clearSegments(barBox);
+          shownPct = Math.max(shownPct, Number(job.progress) || 0);   // outline stage: the plain bar
+          segShown = 0;
+        } else {
+          segShown = Math.max(segShown, segPct);                      // generate stage: never moves back
+          shownPct = segShown;
+        }
+        if (job.status === "done" && segPct === false) shownPct = 100;
+        document.getElementById("run-bar").style.width = `${shownPct}%`;
+        barBox.setAttribute("aria-valuenow", String(shownPct));
+        renderLiveJob(job);
+        if (job.run_id) refreshGenFeed(job.run_id);
+      }
+      if (["done", "failed", "cancelled"].includes(job.status)) {
+        clearInterval(jobTimers[kind]); jobTimers[kind] = null;
+        if (kind === "run") { clearInterval(elapsedTimer); questionInFlight = false; }
+        try { sessionStorage.removeItem(storeKey); } catch (err) {}
+        setTimeout(() => wrap.classList.add("hidden"), 800);
+        if (kind === "run") {
+          renderLiveJob(job);
+          removeLiveCard();
+          if (job.run_id) refreshGenFeed(job.run_id);
+          toast(`run ${job.status}: ${job.done_units} questions`);
+          refreshModelsBadge();   // the dot re-reads whether the model is still in memory
+        }
+        if (kind === "ingest" && job.status === "done") toast("document ready");
+        if (kind === "ingest") {
+          // the form is only affected when the finished upload IS the file the owner selected
+          if (currentDocument && job.document_id === currentDocument.id) setSubmitEnabled(job.status === "done");
+          loadDocuments();
+        }
+        if (job.status === "failed") toast(job.error || "job failed", "error");
+      }
+    } catch (err) {
+      pollFailures += 1;
+      if (pollFailures >= 3) {
+        clearInterval(jobTimers[kind]); jobTimers[kind] = null;
+        toast("progress updates stopped after repeated network errors - refresh to resume", "error");
+      }
+    }
+  }, 700);
+}
+
+/* ---- segmented run bar --------------------------------------------------------------
+   live.segments = { total: N, states: ["ok"|"skip", ...] (finished questions in order),
+                     call_units: questions the running call serves, call_fill: 0..0.97 token share }
+   fill % = (finished + call_units * call_fill) / N. The dividers are rebuilt only when N changes. */
+let segBuiltFor = 0;
+function renderSegments(barBox, bar, seg, done) {
+  const total = Number(seg.total) || 0;
+  if (total < 1) return false;
+  if (segBuiltFor !== total || !barBox.classList.contains("segmented")) {
+    barBox.classList.add("segmented");
+    barBox.querySelectorAll(".seg-div, .seg-skip").forEach((el) => el.remove());
+    if (total <= 120) {   // beyond that the lines would be thinner than a pixel
+      for (let i = 1; i < total; i += 1) {
+        const line = document.createElement("span");
+        line.className = "seg-div";
+        line.style.insetInlineStart = `${(100 * i) / total}%`;
+        barBox.appendChild(line);
+      }
+    }
+    segBuiltFor = total;
+  }
+  const states = Array.isArray(seg.states) ? seg.states : [];
+  barBox.querySelectorAll(".seg-skip").forEach((el) => el.remove());
+  states.forEach((state, index) => {
+    if (state !== "skip") return;
+    const block = document.createElement("span");
+    block.className = "seg-skip";
+    block.style.insetInlineStart = `${(100 * index) / total}%`;
+    block.style.width = `${100 / total}%`;
+    barBox.appendChild(block);
+  });
+  const running = Math.max(0, Math.min(total - states.length, Number(seg.call_units) || 0));
+  const filled = done ? total : states.length + running * (Number(seg.call_fill) || 0);
+  return Math.max(0, Math.min(100, (100 * filled) / total));
+}
+
+function clearSegments(barBox) {
+  barBox.classList.remove("segmented");
+  barBox.querySelectorAll(".seg-div, .seg-skip").forEach((el) => el.remove());
+  segBuiltFor = 0;
+}
+
+/* Thinking mode switch: sent with the run; a flip DURING a run reaches the next LLM call */
+let thinkSwitchLockUntil = 0;   // a poll must not flip the checkbox back while the owner's choice is travelling
+document.getElementById("think-switch").addEventListener("change", async (event) => {
+  const sw = event.target;
+  const want = sw.checked;
+  if (!questionInFlight) {   // nothing is being written right now: no question to lose, just remember the choice
+    thinkSwitchLockUntil = Date.now() + 2000;
+    api("/api/generate/thinking", { method: "POST", body: { enabled: want } }).catch(() => {});
+    return;
+  }
+  // a question is being written: the flip STOPS it and restarts it from its beginning - ask first
+  sw.checked = !want;
+  const confirmed = await confirmDialog(t(want ? "think_switch_on_title" : "think_switch_off_title"),
+    t(want ? "think_switch_on_text" : "think_switch_off_text"),
+    t(want ? "think_switch_on_yes" : "think_switch_off_yes"), "primary");
+  if (!confirmed) return;   // the switch stays exactly as it was
+  sw.checked = want;
+  thinkSwitchLockUntil = Date.now() + 2500;
+  try {
+    await api("/api/generate/thinking", { method: "POST", body: { enabled: want, restart: true } });
+  } catch (err) { sw.checked = !want; toast(err.message, "error"); }
+});
+
+function fmtElapsed(ms) {
+  const total = Math.floor(ms / 1000);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+async function startRun(event) {
+  event.preventDefault();
+  if (document.getElementById("run-submit").disabled) return;   // C30 (V2) belt-and-braces
+  const errorBox = document.getElementById("run-error");
+  errorBox.classList.add("hidden");
+  const types = Array.from(document.querySelectorAll("#run-types input:checked")).map((el) => el.value);
+  // C32 (D10-أ): the Sections field finally reaches the engine - the first N ids of
+  // the CURRENT document's stored outline (N = the field value, clamped to the
+  // settings max); an outline that is not available yet keeps [] and the SERVER
+  // applies the cap (D10-ب).
+  const sectionsField = document.getElementById("run-sections");
+  const wanted = Math.max(1, Math.min(Number(sectionsField.value) || 1,
+                                      Number(sectionsField.max) || 10));
+  const payload = {
+    sections: await pickSections(wanted),
+    section_count: wanted,   // F31: the outline may not exist yet - the job builds it, then takes the first N
+    types,
+    per_section: Number(document.getElementById("run-per-section").value),
+    language: document.getElementById("run-language").value,
+    thinking: document.getElementById("think-switch").checked,   // on by default at every page load
+  };
+  try {
+    const data = await api(`/api/documents/${currentDocument.id}/generate`, { method: "POST", body: payload });
+    setGenFile(currentDocument.name);
+    pollJob(data.job_id, "run");
+    setGenView("results");   // tablet / phone: jump to the Generated questions container
+    toast(t("generation_started"));
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.classList.remove("hidden");
+  }
+}
+
+async function pickSections(wanted) {
+  if (!currentDocument) return [];
+  try {
+    const outline = await api(`/api/documents/${currentDocument.id}/outline`);
+    const ids = ((outline && outline.sections) || []).map((s) => s.id).filter(Boolean);
+    return ids.slice(0, wanted);
+  } catch (err) { return []; }   // no stored outline yet - the server caps the run
+}
+
+// C32 (D10-هـ): the Default/max hints + the clamps read the SETTINGS at render time
+// (a changed limit is visible without a restart); the numbers travel on the hint
+// elements as dataset and every applyI18n re-renders them.
+async function refreshRunLimits() {
+  try {
+    const data = await api("/api/settings");
+    const fields = (data.groups || []).flatMap((group) => group.fields || []);
+    const settingValue = (key) => {
+      const field = fields.find((item) => item.key === key);
+      return field == null ? undefined : field.value;
+    };
+    const maxSections = Number(settingValue("generation.max_sections")) || 10;
+    const maxPerSection = Number(settingValue("generation.max_per_section")) || 5;
+    const perDefault = Number(settingValue("generation.per_section_default")) || 1;
+    const sectionsInput = document.getElementById("run-sections");
+    const perInput = document.getElementById("run-per-section");
+    if (sectionsInput) sectionsInput.max = String(maxSections);
+    if (perInput) perInput.max = String(maxPerSection);
+    const sectionsHint = document.querySelector('[data-i18n="run_sections_hint"]');
+    if (sectionsHint) {
+      sectionsHint.dataset.hintDefault = "5";   // the field's own shipped default
+      sectionsHint.dataset.hintMax = String(maxSections);
+      sectionsHint.textContent = tfnKey(sectionsHint);
+    }
+    const perHint = document.querySelector('[data-i18n="run_per_section_hint"]');
+    if (perHint) {
+      perHint.dataset.hintDefault = String(perDefault);
+      perHint.dataset.hintMax = String(maxPerSection);
+      perHint.textContent = tfnKey(perHint);
+    }
+  } catch (err) { /* the shipped defaults stay on the form */ }
+}
+
+/* ============== [DOCUMENTS LIST] ============== */
+// F31: the owner saw NOTHING after an upload (only a short toast). Every stored
+// document is now listed, with its status, size and chunk count; a row can be
+// selected as the document to generate from, or deleted. Server text is DATA: the
+// rows are built with the DOM API (textContent), never innerHTML.
+function fmtSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
+function docRow(doc) {
+  const li = document.createElement("li");
+  li.className = "docs-item";
+  li.setAttribute("data-testid", `doc-row-${doc.id}`);
+  const isCurrent = Boolean(currentDocument) && currentDocument.id === doc.id;
+  if (isCurrent) { li.classList.add("current"); li.setAttribute("aria-current", "true"); }
+  const name = document.createElement("span");
+  name.className = "docs-name";
+  const bdi = document.createElement("bdi");
+  bdi.textContent = doc.filename;
+  name.appendChild(bdi);
+  const status = document.createElement("span");
+  status.className = `chip status-${doc.status}`;
+  status.setAttribute("data-testid", "doc-status");
+  status.textContent = t(`status_${doc.status}`) === `status_${doc.status}` ? capFirst(doc.status) : t(`status_${doc.status}`);
+  const meta = document.createElement("span");
+  meta.className = "muted mono";
+  meta.textContent = `${fmtSize(doc.size_bytes)} · ${t("docs_chunks")(doc.chunk_count || 0)}`;
+  const use = document.createElement("button");
+  use.className = "btn ghost";
+  use.type = "button";
+  use.setAttribute("data-testid", "doc-use");
+  use.textContent = isCurrent ? t("docs_current") : t("docs_use");
+  use.disabled = isCurrent || !["ready", "outline_ready"].includes(doc.status);
+  use.addEventListener("click", () => selectDocument(doc));
+  const del = document.createElement("button");
+  del.className = "btn danger ghost";
+  del.type = "button";
+  del.setAttribute("data-testid", "doc-delete");
+  del.textContent = t("docs_delete");
+  del.addEventListener("click", () => deleteDocument(doc));
+  li.append(name, status, meta, use, del);
+  if (doc.status === "failed" && doc.error) {
+    const err = document.createElement("span");
+    err.className = "docs-err";
+    err.textContent = doc.error;
+    li.appendChild(err);
+  }
+  return li;
+}
+
+async function loadDocuments() {
+  const state = document.getElementById("docs-state");
+  const list = document.getElementById("docs-list");
+  if (!state || !list) return;
+  try {
+    const data = await api("/api/documents");
+    list.replaceChildren();
+    if (!data.total) { stateBanner(state, t("docs_empty")); return; }
+    state.replaceChildren();
+    data.items.forEach((doc) => list.appendChild(docRow(doc)));
+  } catch (err) { stateBanner(state, err.message, "error"); }
+}
+
+function selectDocument(doc) {
+  currentDocument = { id: doc.id, name: doc.filename };
+  setSubmitEnabled(["ready", "outline_ready"].includes(doc.status));
+  showRunForm();
+  loadDocuments();
+}
+
+async function deleteDocument(doc) {
+  // the owner must SEE what disappears with the file: the real number of questions and runs
+  let questions = "?"; let runCount = "?";
+  try {
+    const [q, r] = await Promise.all([
+      api(`/api/questions?document_id=${encodeURIComponent(doc.id)}&limit=1`),
+      api(`/api/runs?document_id=${encodeURIComponent(doc.id)}&limit=1`),
+    ]);
+    questions = q.total; runCount = r.total;
+  } catch (err) { /* the warning still shows - with "?" instead of the counts */ }
+  const confirmed = await confirmDialog(t("confirm_delete_doc_title"),
+    t("confirm_delete_doc")(doc.filename, questions, runCount), t("confirm_delete_doc_yes"), "danger", true);
+  if (!confirmed) return;
+  try {
+    await api(`/api/documents/${doc.id}`, { method: "DELETE" });
+    if (currentDocument && currentDocument.id === doc.id) {
+      currentDocument = null;
+      document.getElementById("run-doc-name").textContent = "";
+      setSubmitEnabled(false);
+    }
+    toast(t("docs_delete"));
+    if (genFeed.runId) { genFeed.runId = null; loadLatestGenResults(); }   // its questions left the feed too
+  } catch (err) { toast(err.message, "error"); }
+  loadDocuments();
+  loadBank();
+}
+
+/* ============== [EDGE GLOW - nothing more this way] ============== */
+// Scrolling past the end of the page or of a list never shows a white strip or a
+// rubber-band (overscroll-behavior: none): a soft glow fades in at that edge instead
+// (the GNOME / Ubuntu 26.04 terminal behaviour) and fades out again. The two glow
+// nodes are created on the FIRST overscroll only and never take a pointer event.
+const EDGE_GLOW = (() => {
+  const HEIGHT = 56;
+  const nodes = {};
+  const timers = {};
+  function node(side) {
+    if (!nodes[side]) {
+      const el = document.createElement("div");
+      el.className = `edge-glow ${side}`;
+      el.setAttribute("aria-hidden", "true");
+      document.body.appendChild(el);
+      nodes[side] = el;
+    }
+    return nodes[side];
+  }
+  function show(side, rect) {
+    const el = node(side);
+    el.style.left = `${rect.left}px`;
+    el.style.width = `${rect.width}px`;
+    el.style.top = `${side === "top" ? rect.top : rect.bottom - HEIGHT}px`;
+    el.classList.add("on");
+    clearTimeout(timers[side]);
+    timers[side] = setTimeout(() => el.classList.remove("on"), 140);
+  }
+  function canScroll(el, dir) {
+    if (!el) {
+      const root = document.scrollingElement || document.documentElement;
+      return dir > 0 ? root.scrollTop + window.innerHeight < root.scrollHeight - 1 : root.scrollTop > 0;
+    }
+    return dir > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+  }
+  function scrollers(target) {
+    const found = [];
+    for (let el = target instanceof Element ? target : null;
+         el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const overflowY = getComputedStyle(el).overflowY;
+      if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1) found.push(el);
+    }
+    return found;
+  }
+  function push(target, dir) {
+    if (!dir) return;
+    const chain = scrollers(target);
+    if (chain.some((el) => canScroll(el, dir)) || canScroll(null, dir)) return;   // it still scrolls somewhere
+    const inner = chain[0];
+    const rect = inner ? inner.getBoundingClientRect()
+                       : { left: 0, top: 0, bottom: window.innerHeight, width: window.innerWidth };
+    show(dir > 0 ? "bottom" : "top", rect);
+  }
+  let touchY = null;
+  window.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+    push(event.target, Math.sign(event.deltaY));
+  }, { passive: true });
+  window.addEventListener("touchstart", (event) => { touchY = event.touches[0].clientY; }, { passive: true });
+  window.addEventListener("touchmove", (event) => {
+    if (touchY === null) return;
+    const y = event.touches[0].clientY;
+    push(event.target, Math.sign(touchY - y));   // finger moving up = scrolling down
+    touchY = y;
+  }, { passive: true });
+  window.addEventListener("touchend", () => { touchY = null; }, { passive: true });
+  return { push };
+})();
+
+/* ============== [BANK TAB] ============== */
+let bankRequestSeq = 0;   // C31 (D5-د): a stale, slower response never paints
+async function loadBank() {
+  const state = document.getElementById("bank-state");
+  const table = document.getElementById("bank-table");
+  const showing = document.getElementById("bank-showing");
+  const seq = ++bankRequestSeq;
+  stateBanner(state, t("loading"));
+  try {
+    const params = new URLSearchParams();
+    const type = document.getElementById("bank-filter-type").value;
+    const search = document.getElementById("bank-filter-search").value;
+    const doc = document.getElementById("bank-filter-document").value;
+    if (type) params.set("qtype", type);
+    if (search) params.set("search", search);
+    if (doc) params.set("document_id", doc);
+    const query = params.toString() ? `?${params}` : "";
+    const listing = await api(`/api/questions${query}`);
+    if (seq !== bankRequestSeq) return;   // C31 (D5-د): a newer request is in flight
+    if (!listing.total) {
+      stateBanner(state, t("empty_bank"));
+      table.classList.add("hidden");
+      showing.classList.add("hidden");
+      return;
+    }
+    state.innerHTML = "";
+    table.classList.remove("hidden");
+    // C31 (D5-ب): the backend caps the listing (default 500) - when the cap hides
+    // rows, say so honestly in the UI language.
+    if (listing.total > listing.items.length) {
+      showing.textContent = t("bank_showing")(listing.items.length, listing.total);
+      showing.classList.remove("hidden");
+    } else {
+      showing.classList.add("hidden");
+    }
+    const body = document.getElementById("bank-body");
+    body.innerHTML = "";
+    const offsetBase = 0;
+    listing.items.forEach((q, index) => {
+      const row = document.createElement("tr");
+      row.setAttribute("data-testid", `question-row-${q.id}`);
+      let options = [];
+      if (q.options) { try { options = JSON.parse(q.options); } catch (err) { options = []; } }
+      const optionList = options.length
+        ? `<ul class="q-options">${options.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>` : "";
+      row.innerHTML = `<td data-label="${escapeHtml(t("bank_question"))}"><span class="q-num">${offsetBase + index + 1}.</span>${escapeHtml(q.question)}${optionList}</td>
+        <td data-label="${escapeHtml(t("bank_source"))}"><span class="chip src-chip" title="${escapeHtml(t("q_from_file_title"))}">${escapeHtml(q.document_name || "?")}</span></td>
+        <td data-label="${escapeHtml(t("bank_answer"))}">${escapeHtml(q.answer)}</td>`;
+      if (q.thinking) row.cells[0].appendChild(thinkingToggle(q.thinking));
+      body.appendChild(row);
+    });
+  } catch (err) {
+    if (seq !== bankRequestSeq) return;   // a stale failure never paints either
+    stateBanner(state, err.message, "error");
+    table.classList.add("hidden");
+    showing.classList.add("hidden");
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = String(text == null ? "" : text);
+  return div.innerHTML;
+}
+
+/* ============== [STATS TAB - FPS + WS + fallback] ============== */
+let fpsFrames = 0;
+let fpsLast = performance.now();
+let websocket = null;
+let wsFallbackTimer = null;
+let wsReconnectTimer = null;
+let wsIntentionalClose = false;
+let wsReconnectArmed = false;   // set on every healthy open: ONE bounded reconnect
+
+function fpsLoop(now) {
+  fpsFrames += 1;
+  if (now - fpsLast >= 1000) {
+    document.getElementById("stats-fps").textContent = String(fpsFrames);
+    fpsFrames = 0;
+    fpsLast = now;
+  }
+  requestAnimationFrame(fpsLoop);
+}
+
+function wsConnect() {
+  if (websocket || wsReconnectTimer || location.hash !== "#/stats") return;
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  try {
+    websocket = new WebSocket(`${scheme}://${location.host}/ws/stats`);
+  } catch (err) { startPollingFallback(); return; }
+  websocket.onopen = () => {
+    // C32 (D8-c): a healthy socket STOPS the polling fallback again.
+    wsReconnectArmed = true;
+    stopPollingFallback();
+  };
+  websocket.onmessage = (event) => {
+    try { renderLiveStats(JSON.parse(event.data)); } catch (err) { /* skip bad frame */ }
+  };
+  websocket.onerror = () => { websocket = null; startPollingFallback(); };
+  websocket.onclose = () => {
+    websocket = null;
+    if (wsIntentionalClose) { wsIntentionalClose = false; return; }
+    // C32 (D8-c): a server-side close used to freeze the cards SILENTLY (websocket
+    // was dropped with no fallback and no way back to WS). Now: the poller starts
+    // AND one bounded reconnect is attempted after 2s; a socket that never opens
+    // stops retrying (the poller carries the tab until the user leaves it).
+    startPollingFallback();
+    if (wsReconnectArmed && location.hash === "#/stats") {
+      wsReconnectArmed = false;
+      wsReconnectTimer = setTimeout(() => { wsReconnectTimer = null; wsConnect(); }, 2000);
+    }
+  };
+}
+
+function startPollingFallback() {
+  if (wsFallbackTimer) return;
+  wsFallbackTimer = setInterval(async () => {
+    if (location.hash !== "#/stats") return;
+    try { renderLiveStats(await api("/api/stats")); } catch (err) { /* keep polling */ }
+  }, 1000);
+}
+
+function stopPollingFallback() {
+  if (wsFallbackTimer) { clearInterval(wsFallbackTimer); wsFallbackTimer = null; }
+}
+
+function renderLiveStats(payload) {
+  document.getElementById("stats-tps").textContent = Number(payload.tokens_per_sec).toFixed(1);
+  document.getElementById("stats-done").textContent = `${payload.done}/${payload.total}`;
+  document.getElementById("stats-elapsed").textContent = fmtElapsed(payload.elapsed * 1000);
+}
+
+async function loadStatsHistory() {
+  const state = document.getElementById("stats-state");
+  const showing = document.getElementById("stats-showing");
+  stateBanner(state, t("loading"));
+  try {
+    const listing = await api("/api/stats?historical=1");
+    // C32 (T4): the tbody is cleared BEFORE any branch - after deleting every run
+    // the old rows must not survive under the empty banner.
+    const body = document.getElementById("stats-history-body");
+    body.innerHTML = "";
+    if (!listing.total) {
+      showing.classList.add("hidden");
+      stateBanner(state, t("empty_stats"));
+      return;
+    }
+    state.innerHTML = "";
+    // C32 (D8-d): when the cap hides rows, say so honestly in the UI language.
+    if (listing.total > listing.items.length) {
+      showing.textContent = t("stats_showing")(listing.items.length, listing.total);
+      showing.classList.remove("hidden");
+    } else {
+      showing.classList.add("hidden");
+    }
+    listing.items.forEach((row) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><bdi>${escapeHtml(row.run_id)}</bdi></td><td><bdi>${escapeHtml(row.model)}</bdi></td>
+        <td class="mono">${Number(row.tokens_generated) || 0}</td><td class="mono">${Number(row.tokens_per_sec_avg).toFixed(1)}</td>
+        <td class="mono">${Number(row.duration_seconds) || 0}${t("unit_seconds")}</td><td class="mono">${Number(row.questions_generated) || 0}</td>`;
+      body.appendChild(tr);
+    });
+  } catch (err) { stateBanner(state, err.message, "error"); }
+}
+
+/* ============== [SETTINGS TAB] ============== */
+/* C19 rewrite: dirty rows compare against the SAVED value (data-original, captured at
+   render time) instead of data-default, so restoring the default over a saved change is
+   still a real PUT. Saves run SEQUENTIALLY in a cross-field-safe order, each field gets
+   its own inline error (400 VALIDATION / MODEL_NOT_INSTALLED) and its own persistent
+   warnings line; an empty/NaN number is blocked instead of submitted as Number("") = 0;
+   model.name is a <select> fed ONLY from the installed daemon tags; evidence.enabled is
+   a disabled compatibility key. The reload banner names the affected component in the
+   UI language, exposes a real progressbar and keeps ONE poll timer max. */
+let settingsRenderGen = 0;
+const settingsDraft = new Map();   // key -> unsaved form value (survives re-renders)
+let reloadTimer = null;
+let settingsSaving = false;
+
+function dashed(key) { return key.replace(/\./g, "-"); }
+function labelKey(key) { return `settings_label_${key.replace(/\./g, "_")}`; }
+function tfn(key, ...args) { const value = t(key); return typeof value === "function" ? value(...args) : value; }
+
+function normalizeValue(kind, value) {
+  if (kind === "bool") return value ? "true" : "false";
+  if (kind === "int" || kind === "float") {
+    const raw = String(value).trim();
+    if (!raw || !Number.isFinite(Number(raw))) return String(value);
+    return String(Number(raw));
+  }
+  return String(value);
+}
+
+function formValueOf(input) {
+  if (input.dataset.kind === "bool") return input.checked ? "true" : "false";
+  if (input.dataset.kind === "int" || input.dataset.kind === "float") {
+    return normalizeValue(input.dataset.kind, input.value);
+  }
+  return input.value;
+}
+
+function payloadValue(input) {
+  if (input.dataset.kind === "bool") return input.checked;
+  if (input.dataset.kind === "int" || input.dataset.kind === "float") return Number(input.value.trim());
+  return input.value;
+}
+
+function isDirty(input) { return formValueOf(input) !== input.dataset.original; }
+
+function countDirty() {
+  return [...document.querySelectorAll("#settings-groups [data-key]")]
+    .filter((input) => input.dataset.compat !== "true" && isDirty(input)).length;
+}
+
+/* The router may call loadSettings twice in a row (initial load + hashchange);
+   overlapping renders appended duplicate rows (strict-mode duplicates in the tests).
+   A generation guard keeps only the newest render, and the built fragment is swapped
+   in atomically so the DOM never holds two copies of a row. */
+async function loadSettings() {
+  const wrap = document.getElementById("settings-groups");
+  const gen = ++settingsRenderGen;
+  try {
+    const data = await api("/api/settings");
+    if (gen !== settingsRenderGen) return;   // a newer render superseded this one
+    // C22: never block the render on the daemon - rows first, tags fill in afterwards
+    const models = { tags: [], current: "" };
+    const frag = document.createDocumentFragment();
+    data.groups.forEach((group) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("data-testid", `settings-group-${group.group}`);
+      const heading = document.createElement("h3");
+      heading.textContent = t(`settings_group_${group.group}`);
+      card.appendChild(heading);
+      const list = document.createElement("div");
+      list.className = "settings-list";
+      group.fields.forEach((field) => list.appendChild(buildFieldRow(field, models)));
+      card.appendChild(list);
+      frag.appendChild(card);
+    });
+    if (gen !== settingsRenderGen) return;   // superseded while fetching
+    wrap.replaceChildren(frag);              // one atomic swap - no duplicates possible
+    updateSaveButton();
+    loadInstalledTags().then((loaded) => {
+      if (gen !== settingsRenderGen) return;
+      const select = document.querySelector("#settings-groups select[data-key='model.name']");
+      if (!select) return;
+      const keep = select.value;
+      const tags = [...new Set([...loaded.tags, keep])];
+      select.replaceChildren(...tags.map((tag) => {
+        const option = document.createElement("option");
+        option.value = tag; option.textContent = tag;
+        return option;
+      }));
+      select.value = keep;
+    });
+    try {
+      // C21: a STORED error state (failed rebuild) surfaces immediately on load - the
+      // banner shows the sanitized message with role=alert; Save keeps working.
+      const status = await api("/api/settings/reload-status");
+      if (gen !== settingsRenderGen) return;
+      if (status.state === "error") showReloadError(status.components, status.error);
+    } catch { /* best-effort: the banner check never breaks the settings render */ }
+  } catch (err) { toast(err.message, "error"); }
+}
+
+async function loadInstalledTags() {
+  /* (ي) the model select is fed from the daemon's INSTALLED tags only - the UI can
+     never offer or submit a tag the backend would reject with MODEL_NOT_INSTALLED.
+     Daemon unreachable: an empty tag list falls back to the current selection. */
+  try {
+    const data = await Promise.race([
+      api("/api/models"),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
+    ]);
+    return { tags: [...new Set((data.lfm3_tags || []).map(String))], current: String(data.model || "") };
+  } catch (err) { return { tags: [], current: "" }; }
+}
+
+function buildFieldRow(field, models) {
+  const dashedKey = dashed(field.key);
+  const row = document.createElement("div");
+  row.className = "field-row";
+  row.setAttribute("data-testid", `setting-row-${dashedKey}`);
+  const grow = document.createElement("div");
+  grow.className = "grow";
+  const label = document.createElement("label");
+  label.htmlFor = `set-${dashedKey}`;
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "label-name";
+  nameSpan.textContent = t(labelKey(field.key));
+  label.title = field.key;   // v2: the registry key lives in a tooltip, not next to the label
+  label.appendChild(nameSpan);
+  const hint = document.createElement("span");
+  hint.className = "hint";
+  hint.id = `hint-${dashedKey}`;
+  let hintText = `${t("settings_default")}: ${field.default}`;
+  if ((field.kind === "int" || field.kind === "float") && field.min !== null && field.max !== null) {
+    hintText += ` · ${t("settings_range_hint")} ${field.min}–${field.max}`;
+  }
+  if (field.restart_required) hintText += ` · ${t("settings_restart_hint")}`;
+  if (field.key === "evidence.enabled") hintText += ` · ${t("settings_compat_hint")}`;
+  hint.textContent = hintText;
+  grow.appendChild(label);
+  grow.appendChild(hint);
+  row.appendChild(grow);
+
+  let input;
+  if (field.key === "model.name") {
+    input = document.createElement("select");
+    [...new Set([...models.tags, String(field.value)])].forEach((tag) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = tag;
+      input.appendChild(option);
+    });
+    input.value = String(field.value) || (input.options[0] ? input.options[0].value : "");
+  } else {
+    input = document.createElement("input");
+    if (field.kind === "int" || field.kind === "float") {
+      input.type = "number";
+      input.step = field.kind === "float" ? "0.1" : "1";
+      if (field.min !== null) input.min = field.min;
+      if (field.max !== null) input.max = field.max;
+    } else if (field.kind === "bool") {
+      input.type = "checkbox";
+      input.checked = Boolean(field.value);
+    } else {
+      input.type = "text";
+    }
+    input.value = String(field.value);
+  }
+  input.id = `set-${dashedKey}`;
+  input.dataset.key = field.key;
+  input.dataset.kind = field.kind;
+  input.dataset.original = String(field.value);
+  input.dataset.default = String(field.default);
+  if (field.key === "evidence.enabled") {
+    input.dataset.compat = "true";
+    input.disabled = true;
+    input.checked = false;
+  }
+  input.setAttribute("aria-describedby", hint.id);
+  input.addEventListener("input", () => refreshFieldState(input, row));
+  input.addEventListener("change", () => refreshFieldState(input, row));
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "btn ghost";
+  resetBtn.textContent = "↺";
+  resetBtn.setAttribute("aria-label", t("settings_reset_field"));
+  resetBtn.setAttribute("data-testid", `setting-reset-${dashedKey}`);
+  resetBtn.onclick = () => setFormValue(input, input.dataset.default, row);
+  row.appendChild(input);
+  row.appendChild(resetBtn);
+  if (field.invalid_stored_value) setFieldWarning(row, input, [t("settings_invalid_stored")]);
+  if (settingsDraft.has(field.key)) applyDraft(input, row);
+  return row;
+}
+
+function setFormValue(input, value, row) {
+  if (input.dataset.kind === "bool") input.checked = value === "true";
+  else input.value = value;
+  refreshFieldState(input, row);
+}
+
+function applyDraft(input, row) {
+  const draft = settingsDraft.get(input.dataset.key);
+  if (input.dataset.kind === "bool") {
+    if (draft === "true" || draft === "false") input.checked = draft === "true";
+    else { settingsDraft.delete(input.dataset.key); return; }
+  } else if (input.tagName === "SELECT") {
+    if ([...input.options].some((option) => option.value === draft)) input.value = draft;
+    else { settingsDraft.delete(input.dataset.key); return; }
+  } else {
+    input.value = draft;
+  }
+  refreshFieldState(input, row);
+}
+
+function refreshFieldState(input, row) {
+  settingsDraft.set(input.dataset.key, formValueOf(input));
+  const dirty = isDirty(input);
+  row.classList.toggle("dirty", dirty);
+  const dashedKey = dashed(input.dataset.key);
+  let srDirty = document.getElementById(`sr-dirty-${dashedKey}`);
+  if (!srDirty) {
+    srDirty = document.createElement("span");
+    srDirty.id = `sr-dirty-${dashedKey}`;
+    srDirty.className = "sr-only";
+    row.querySelector(".grow").appendChild(srDirty);
+  }
+  srDirty.textContent = dirty ? t("settings_modified") : "";
+  if (!dirty) clearFieldError(row, input);
+  updateSaveButton();
+}
+
+function updateSaveButton() {
+  const count = countDirty();
+  const save = document.getElementById("settings-save");
+  save.disabled = count === 0 || settingsSaving;
+  save.textContent = count > 0 ? `${t("settings_save")} (${count})` : t("settings_save");
+  const badge = document.getElementById("settings-dirty-count");
+  badge.textContent = String(count);
+  badge.classList.toggle("hidden", count === 0);
+}
+
+function setOriginal(input, value) {
+  input.dataset.original = normalizeValue(input.dataset.kind, value);
+  settingsDraft.delete(input.dataset.key);
+}
+
+function setFieldError(row, input, message) {
+  const dashedKey = dashed(input.dataset.key);
+  let el = row.querySelector(`[data-testid='setting-error-${dashedKey}']`);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "field-error";
+    el.id = `error-${dashedKey}`;
+    el.setAttribute("role", "alert");
+    el.setAttribute("data-testid", `setting-error-${dashedKey}`);
+    row.querySelector(".grow").appendChild(el);
+  }
+  el.textContent = message;   // server text rendered as TEXT, never markup
+  row.classList.add("invalid");
+  describeField(input, row);
+}
+
+function clearFieldError(row, input) {
+  const el = row.querySelector(`[data-testid='setting-error-${dashed(input.dataset.key)}']`);
+  if (el) el.remove();
+  row.classList.remove("invalid");
+  describeField(input, row);
+}
+
+function setFieldWarning(row, input, warnings) {
+  const dashedKey = dashed(input.dataset.key);
+  const existing = row.querySelector(`[data-testid='setting-warning-${dashedKey}']`);
+  if (!warnings || !warnings.length) {
+    if (existing) existing.remove();
+    describeField(input, row);
+    return;
+  }
+  let el = existing;
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "field-warning";
+    el.id = `warning-${dashedKey}`;
+    el.setAttribute("role", "status");
+    el.setAttribute("data-testid", `setting-warning-${dashedKey}`);
+    row.querySelector(".grow").appendChild(el);
+  }
+  el.textContent = warnings.join(" · ");
+  describeField(input, row);
+}
+
+function describeField(input, row) {
+  const dashedKey = dashed(input.dataset.key);
+  const ids = [`hint-${dashedKey}`];
+  if (row.querySelector(`[data-testid='setting-error-${dashedKey}']`)) ids.push(`error-${dashedKey}`);
+  if (row.querySelector(`[data-testid='setting-warning-${dashedKey}']`)) ids.push(`warning-${dashedKey}`);
+  input.setAttribute("aria-describedby", ids.join(" "));
+}
+
+async function putSetting(key, value) {
+  /* Full-control PUT that NEVER throws: the caller needs the envelope (code + message)
+     for the per-field error line; the shared api() helper throws instead. */
+  try {
+    const response = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, value }),
+    });
+    let envelope = null;
+    try { envelope = await response.json(); } catch (err) { envelope = null; }
+    if (!response.ok || !envelope || envelope.ok !== true) {
+      const error = envelope && envelope.error;
+      const message = error && error.message
+        ? (error.code ? `${error.code}: ${error.message}` : error.message)
+        : `request failed (${response.status})`;
+      return { ok: false, message };
+    }
+    return { ok: true, data: envelope.data };
+  } catch (err) { return { ok: false, message: err.message }; }
+}
+
+function orderGenerationPair(pending) {
+  /* (ج) the cross-field rule (per_section_default <= max_per_section) must hold after
+     EVERY single write: raising the ceiling goes FIRST, lowering the ceiling goes LAST. */
+  const maxItem = pending.find((p) => p.input.dataset.key === "generation.max_per_section");
+  const perItem = pending.find((p) => p.input.dataset.key === "generation.per_section_default");
+  if (!maxItem || !perItem) return;
+  const raising = Number(maxItem.value) >= Number(maxItem.input.dataset.original);
+  const first = raising ? maxItem : perItem;
+  const second = raising ? perItem : maxItem;
+  const iMax = pending.indexOf(maxItem);
+  const iPer = pending.indexOf(perItem);
+  pending[iMax] = first;
+  pending[iPer] = second;
+}
+
+async function saveSettings() {
+  if (settingsSaving) return;
+  const errorBox = document.getElementById("settings-error");
+  errorBox.classList.add("hidden");
+  errorBox.textContent = "";
+  const pending = [];
+  let blocked = 0;
+  document.querySelectorAll("#settings-groups [data-key]").forEach((input) => {
+    if (input.dataset.compat === "true") return;   // (ك) evidence.enabled never PUT
+    const row = input.closest(".field-row");
+    if (!isDirty(input)) return;
+    if ((input.dataset.kind === "int" || input.dataset.kind === "float")
+        && (!input.value.trim() || !Number.isFinite(Number(input.value.trim())))) {
+      blocked += 1;
+      setFieldError(row, input, t("settings_error_empty_number"));
+      return;
+    }
+    pending.push({ input, row, value: payloadValue(input) });
+  });
+  orderGenerationPair(pending);
+  if (!pending.length && !blocked) return;
+  settingsSaving = true;
+  updateSaveButton();
+  let saved = 0;
+  const restartGroups = new Set();
+  const failedKeys = [];
+  try {
+    for (const item of pending) {
+      const outcome = await putSetting(item.input.dataset.key, item.value);
+      if (outcome.ok) {
+        saved += 1;
+        setOriginal(item.input, item.value);
+        refreshFieldState(item.input, item.row);
+        setFieldWarning(item.row, item.input, outcome.data.warnings || []);
+        (outcome.data.restart_required || []).forEach((g) => restartGroups.add(g));
+      } else {
+        failedKeys.push(item.input.dataset.key);
+        setFieldError(item.row, item.input, outcome.message);
+      }
+    }
+  } finally {
+    settingsSaving = false;
+  }
+  if (restartGroups.size) showReloadBanner([...restartGroups]);
+  if (failedKeys.length) {
+    errorBox.textContent = tfn("settings_summary_failures", failedKeys.length, pending.length);
+    errorBox.classList.remove("hidden");
+  } else if (saved > 0) {
+    toast(t("settings_saved"));
+  }
+  if (saved > 0) refreshModelsBadge();
+  updateSaveButton();
+}
+
+function stopReloadTimer() {
+  if (reloadTimer) { clearInterval(reloadTimer); reloadTimer = null; }
+}
+
+function setReloadProgress(progress) {
+  const clamped = Math.max(0, Math.min(100, Number(progress) || 0));
+  document.getElementById("reload-bar").style.width = `${clamped}%`;
+  document.getElementById("reload-progress").setAttribute("aria-valuenow", String(clamped));
+}
+
+function setReloadComponents(groups) {
+  const names = groups.map((g) => t(`reload_component_${g}`)).join(" · ");
+  document.getElementById("reload-text").textContent = tfn("reload_banner", names);
+}
+
+function showReloadBanner(groups) {
+  watchModelLoad();   // point 6a: the page-level model banner follows every reload too
+  const banner = document.getElementById("reload-banner");
+  const errorLine = document.getElementById("reload-error");
+  const bar = document.getElementById("reload-progress");
+  setReloadComponents(groups);
+  errorLine.classList.add("hidden");
+  errorLine.textContent = "";
+  bar.classList.remove("hidden");
+  banner.classList.remove("hidden");
+  setReloadProgress(0);
+  stopReloadTimer();   // two saves in a row: the newest poll wins, never two timers
+  const deadline = Date.now() + 45000;
+  let components = groups.join("|");
+  reloadTimer = setInterval(async () => {
+    try {
+      const status = await api("/api/settings/reload-status");
+      if (Array.isArray(status.components) && status.components.join("|") !== components) {
+        // C21: a second PUT merged its component into the RUNNING reload - the banner
+        // renames itself from the server truth (e.g. "Chunking" -> "Chunking · Model").
+        components = status.components.join("|");
+        setReloadComponents(status.components);
+      }
+      setReloadProgress(status.progress);
+      if (status.state === "error") {
+        // C21: the rebuild failed - show the sanitized server message instead of a
+        // hanging bar. Save stays usable: the next save starts a fresh reload.
+        stopReloadTimer();
+        bar.classList.add("hidden");
+        errorLine.textContent = `${t("reload_failed")}: ${status.error || t("reload_poll_failed")}`;
+        errorLine.classList.remove("hidden");
+      } else if (status.state === "ready" && status.progress >= 100) {
+        stopReloadTimer();
+        setTimeout(() => banner.classList.add("hidden"), 600);
+        toast(t("worker_reloaded"));
+      } else if (Date.now() > deadline) {
+        throw new Error("the reload never reached 100");
+      }
+    } catch (err) {
+      stopReloadTimer();
+      errorLine.textContent = `${t("reload_poll_failed")}: ${err.message}`;
+      errorLine.classList.remove("hidden");
+    }
+  }, 500);
+}
+
+function showReloadError(components, message) {
+  /* C21: the Settings tab reports a STORED error state on load (recoverable): the
+     banner names the affected component, the message renders as TEXT (role=alert),
+     the progress bar hides and Save keeps working. */
+  stopReloadTimer();
+  const banner = document.getElementById("reload-banner");
+  const errorLine = document.getElementById("reload-error");
+  setReloadComponents(Array.isArray(components) ? components : []);
+  document.getElementById("reload-progress").classList.add("hidden");
+  errorLine.textContent = `${t("reload_failed")}: ${message || t("reload_poll_failed")}`;
+  errorLine.classList.remove("hidden");
+  banner.classList.remove("hidden");
+}
+
+async function resetAllSettings() {
+  const confirmed = await confirmDialog(t("settings_reset_all_title"), t("settings_reset_all_text"),
+                                        t("settings_reset_all_yes"), "danger");
+  if (!confirmed) return;
+  try {
+    const result = await api("/api/settings/reset", { method: "POST", body: { all: true } });
+    if (result.restart_required && result.restart_required.length) showReloadBanner(result.restart_required);
+    toast(t("settings_reset_done"));
+    settingsDraft.clear();
+    loadSettings();
+  } catch (err) { toast(err.message, "error"); }
+}
+
+/* ============== [HISTORY TAB] ============== */
+async function loadHistory() {
+  const state = document.getElementById("history-state");
+  const cards = document.getElementById("history-cards");
+  const showing = document.getElementById("history-showing");
+  stateBanner(state, t("loading"));
+  try {
+    const listing = await api("/api/runs");
+    if (!listing.total) {
+      state.innerHTML = "";
+      showing.classList.add("hidden");
+      cards.innerHTML = `<div class="card run-card" data-testid="history-empty">${t("empty_history")}</div>`;
+      return;
+    }
+    state.innerHTML = "";
+    cards.innerHTML = "";
+    // C31 (D5-ب): the backend caps the listing (default 200) - when the cap hides
+    // rows, say so honestly in the UI language.
+    if (listing.total > listing.items.length) {
+      showing.textContent = t("history_showing")(listing.items.length, listing.total);
+      showing.classList.remove("hidden");
+    } else {
+      showing.classList.add("hidden");
+    }
+    // C30 (U2): the run id, the status and the counts are SERVER-derived - whitelisted
+    // and built with the DOM API (textContent), never interpolated into innerHTML.
+    const RUN_STATUSES = ["queued", "running", "done", "failed", "cancelled"];
+    listing.items.forEach((run) => {
+      const id = /^[A-Za-z0-9_-]+$/.test(String(run.id || "")) ? String(run.id) : null;
+      if (!id) return;   // a hostile id renders no card at all
+      const card = document.createElement("div");
+      card.className = "card hoverable run-card";
+      card.setAttribute("data-testid", `run-card-${id}`);
+      const title = document.createElement("strong");
+      const nameBdi = document.createElement("bdi");
+      nameBdi.textContent = run.filename || run.document_id || "";
+      title.appendChild(nameBdi);
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const status = document.createElement("span");
+      status.className = `chip status-${RUN_STATUSES.includes(run.status) ? run.status : "unknown"}`;
+      // C32 (VIS4): the status chip renders a TRANSLATED LABEL (the class, the raw
+      // value in title and the machine contract stay exactly as shipped).
+      status.textContent = RUN_STATUSES.includes(run.status)
+        ? t(`status_${run.status}`) : capFirst(run.status);
+      status.title = String(run.status);
+      const model = document.createElement("span");
+      model.className = "chip";
+      const modelBdi = document.createElement("bdi");
+      modelBdi.textContent = run.model || "";
+      model.appendChild(modelBdi);
+      const counts = document.createElement("span");
+      counts.className = "chip mono";
+      counts.textContent = `${Number(run.done) || 0}/${Number(run.total_planned) || 0} ${t("history_questions")}`;
+      const perf = document.createElement("span");
+      perf.className = "chip mono";
+      const tps = run.tokens_per_sec_avg != null ? Number(run.tokens_per_sec_avg).toFixed(1) : "-";
+      const duration = run.duration_seconds != null
+        ? `${Number(run.duration_seconds)}${t("unit_seconds")}` : "-";
+      perf.textContent = `${duration} · ${tps} ${t("unit_tps")}`;
+      const created = document.createElement("span");
+      created.className = "muted";
+      created.textContent = formatStamp(run.created_at);
+      created.title = String(run.created_at || "");   // the raw ISO stays inspectable
+      meta.append(status, model, counts, perf, created);
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const openButton = document.createElement("button");
+      openButton.className = "btn ghost";
+      openButton.setAttribute("data-testid", `run-open-${id}`);
+      openButton.textContent = t("history_open_questions");
+      const htmlLink = document.createElement("a");
+      htmlLink.className = "btn ghost";
+      htmlLink.setAttribute("data-testid", `run-export-html-${id}`);
+      htmlLink.href = `/api/runs/${id}/export?format=html`;
+      htmlLink.textContent = t("export_html");
+      const docxLink = document.createElement("a");
+      docxLink.className = "btn ghost";
+      docxLink.setAttribute("data-testid", `run-export-docx-${id}`);
+      docxLink.href = `/api/runs/${id}/export?format=docx`;
+      docxLink.textContent = t("export_docx");
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "btn danger ghost";
+      deleteButton.setAttribute("data-testid", `run-delete-${id}`);
+      deleteButton.textContent = t("history_delete_btn");
+      // C31 (D6-ب): a queued/running run is REFUSED server-side (409) - the button
+      // says so BEFORE the click (disabled + aria-disabled + a hint), same testid.
+      const isActive = RUN_STATUSES.slice(0, 2).includes(String(run.status));
+      if (isActive) {
+        deleteButton.disabled = true;
+        deleteButton.setAttribute("aria-disabled", "true");
+        deleteButton.setAttribute("title", t("history_delete_active_hint"));
+      }
+      actions.append(openButton, htmlLink, docxLink, deleteButton);
+      card.append(title, meta, actions);
+      openButton.onclick = () => {
+        document.getElementById("bank-filter-document").value = run.document_id;
+        navigate("bank");
+      };
+      deleteButton.onclick = async () => {
+        if (deleteButton.disabled) return;   // C31 (D6-ب): the backend answers 409 anyway
+        const confirmed = await confirmDialog(t("history_delete_title"), t("confirm_delete_run"), t("history_delete_btn"));
+        if (!confirmed) return;
+        try {
+          await api(`/api/runs/${id}`, { method: "DELETE" });
+          toast(t("run_deleted_toast"));
+          loadHistory();
+        } catch (err) { toast(err.message, "error"); }
+      };
+      cards.appendChild(card);
+    });
+  } catch (err) { stateBanner(state, err.message, "error"); }
+}
+
+/* ============== [MODEL BADGE] ============== */
+/* C33 (D12): ONE reachability source of truth (badgeUnreachable) drives the dot AND
+   the localized title; the tag menu is an accessible listbox of the INSTALLED tags
+   (no native window.prompt - PROBE-proven B1 - and no free text: the server still
+   rejects anything off-list); ONE 20s timer refreshes the badge while the tab is
+   visible (PROBE-proven B2: the old catch kept a stale-ok dot forever). */
+let badgeUnreachable = false;
+let badgeModelLoaded = null;   // null = unknown, true = in memory (green), false = not loaded (red pulse)
+let badgeTimer = null;
+
+function modelBadge() { return document.getElementById("model-badge"); }
+function modelMenu() { return document.getElementById("model-menu"); }
+
+function applyBadgeTitle() {
+  const badge = modelBadge();
+  if (!badge) return;
+  const value = t(badgeUnreachable ? "model_badge_unreachable"
+                  : badgeModelLoaded === true ? "model_badge_loaded"
+                  : badgeModelLoaded === false ? "model_badge_idle" : "model_badge_title");
+  badge.title = value;
+  badge.setAttribute("aria-label", value);
+}
+
+async function refreshModelsBadge() {
+  try {
+    const data = await api("/api/models");
+    document.getElementById("model-tag").textContent = data.model;
+    // green ONLY while the model sits in memory (GET /api/ps via model_loaded); an older
+    // backend without the field falls back to plain reachability
+    badgeModelLoaded = typeof data.model_loaded === "boolean" ? data.model_loaded : Boolean(data.ollama_reachable);
+    document.getElementById("model-dot").classList.toggle("ok", badgeModelLoaded);
+    badgeUnreachable = false;
+  } catch (err) {
+    // C33 (D12-b): the failure is VISIBLE - the dot drops ok and the title says
+    // unreachable; the last known tag stays written (the old code swallowed this).
+    badgeUnreachable = true;
+    badgeModelLoaded = false;
+    document.getElementById("model-dot").classList.remove("ok");
+  }
+  applyBadgeTitle();
+}
+
+function startBadgeTimer() {
+  if (badgeTimer) return;   // EXACTLY ONE badge timer, ever
+  badgeTimer = setInterval(() => { if (!document.hidden) refreshModelsBadge(); }, 5000);
+}
+
+function stopBadgeTimer() {
+  if (badgeTimer) { clearInterval(badgeTimer); badgeTimer = null; }
+}
+
+document.addEventListener("visibilitychange", () => {
+  // the periodic refresh only runs while the document is visible (D12-b)
+  if (document.hidden) stopBadgeTimer();
+  else { refreshModelsBadge(); startBadgeTimer(); }
+});
+
+function modelMenuIsOpen() {
+  const menu = modelMenu();
+  return Boolean(menu) && !menu.classList.contains("hidden");
+}
+
+function closeModelMenu(restoreFocus = false) {
+  const menu = modelMenu();
+  if (menu) {
+    menu.classList.add("hidden");
+    menu.innerHTML = "";   // rebuilt on every open; only OUR nodes ever land here
+  }
+  modelBadge().setAttribute("aria-expanded", "false");
+  if (restoreFocus) modelBadge().focus();
+}
+
+function appendMenuNote(key) {
+  const note = document.createElement("div");
+  note.className = "model-note";
+  note.setAttribute("data-testid", "model-menu-note");
+  // C34 (F28, PROBE-proven): the unreachable/empty state was silent for assistive
+  // tech (role/aria-live were None) - role=status makes it a polite live region.
+  note.setAttribute("role", "status");
+  note.textContent = t(key);
+  modelMenu().appendChild(note);
+}
+
+function openModelMenu(data) {
+  const menu = modelMenu();
+  menu.setAttribute("aria-label", t("model_menu_label"));
+  menu.innerHTML = "";   // rebuilt on every open - server values go through textContent
+  const tags = Array.isArray(data.lfm3_tags) ? data.lfm3_tags : [];
+  if (!tags.length) {
+    appendMenuNote("model_menu_empty");
+  } else {
+    tags.forEach((tag, index) => {
+      const option = document.createElement("div");
+      option.className = "model-option";
+      option.setAttribute("role", "option");
+      option.setAttribute("data-testid", "model-option");
+      option.id = `model-option-${index}`;
+      option.dataset.tag = tag;
+      option.tabIndex = -1;
+      option.setAttribute("aria-selected", tag === data.model ? "true" : "false");
+      const label = document.createElement("span");
+      label.textContent = tag;   // a server value - textContent, never innerHTML
+      option.appendChild(label);
+      const tick = document.createElement("span");
+      tick.className = "tick";
+      tick.setAttribute("aria-hidden", "true");
+      tick.textContent = "\u2713";
+      option.appendChild(tick);
+      option.addEventListener("click", () => {
+        closeModelMenu();
+        if (tag !== data.model) switchModelTag(tag);
+      });
+      menu.appendChild(option);
+    });
+  }
+  menu.classList.remove("hidden");
+  modelBadge().setAttribute("aria-expanded", "true");
+  const current = menu.querySelector("[aria-selected='true']");
+  if (current) current.focus();
+  else if (tags.length) menu.querySelector("[role='option']").focus();
+}
+
+modelMenu().addEventListener("keydown", (event) => {
+  // listbox keyboard contract (D12-a): arrows walk, Home/End jump, Enter/Space picks
+  const menu = modelMenu();
+  const options = Array.from(menu.querySelectorAll("[role='option']"));
+  if (!options.length) return;
+  const index = options.indexOf(document.activeElement);
+  if (event.key === "ArrowDown") {
+    event.preventDefault(); options[(index + 1) % options.length].focus();
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault(); options[((index % options.length) + options.length - 1) % options.length].focus();
+  } else if (event.key === "Home") {
+    event.preventDefault(); options[0].focus();
+  } else if (event.key === "End") {
+    event.preventDefault(); options[options.length - 1].focus();
+  } else if ((event.key === "Enter" || event.key === " ") && index >= 0) {
+    event.preventDefault(); options[index].click();
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (!modelMenuIsOpen()) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeModelMenu(true);   // Esc closes and the focus returns to the badge
+  } else if (event.key === "Tab") {
+    closeModelMenu();
+  }
+});
+
+document.addEventListener("click", (event) => {
+  if (!modelMenuIsOpen()) return;
+  if (!event.target.closest("#model-menu") && !event.target.closest("#model-badge")) {
+    closeModelMenu();
+  }
+});
+
+async function switchModelTag(tag) {
+  try {
+    await api("/api/models/select", { method: "POST", body: { model: tag } });
+    toast(tfn("model_set_to", tag));
+    refreshModelsBadge();
+    showReloadBanner(["model"]);
+  } catch (err) { toast(err.message, "error"); }
+}
+
+/* ============== [WIRING] ============== */
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => navigate(tab.dataset.route));
+});
+let settingsLeaveGuard = false;
+window.addEventListener("hashchange", () => {
+  wsClose();
+  guardUnsavedSettingsLeave();   // (ن) decision: a simple confirm; the draft survives in the hidden form either way
+  renderRoute();
+});
+
+function guardUnsavedSettingsLeave() {
+  if (settingsLeaveGuard || currentRoute !== "settings") return;
+  const target = (location.hash.replace("#/", "") || "generate").split("?")[0];
+  if (target === "settings" || countDirty() === 0) return;
+  settingsLeaveGuard = true;
+  confirmDialog(t("settings_unsaved_title"), t("settings_unsaved_text"), t("settings_unsaved_leave"))
+    .then((leave) => {
+      if (!leave) location.hash = "#/settings";   // go back; the guard never re-asks on this return
+    })
+    .finally(() => { settingsLeaveGuard = false; });
+}
+
+function wsClose() {
+  // C32 (D8-c): the intentional-close flag keeps the new onclose logic from starting
+  // a fallback/reconnect for a leave-the-tab close; every timer dies with the socket.
+  if (websocket) { wsIntentionalClose = true; websocket.close(); websocket = null; }
+  if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if (wsFallbackTimer) { clearInterval(wsFallbackTimer); wsFallbackTimer = null; }
+}
+
+// C32 (VIS4): the run-card stamp renders as the local YYYY-MM-DD HH:MM - the raw ISO
+// value stays in the title attribute; a naive stamp reads as UTC (the writers store
+// utc_now()); anything unparseable falls back to the raw text.
+function formatStamp(value) {
+  const raw = String(value || "");
+  if (!raw) return "";
+  const withZone = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw}Z`;
+  const date = new Date(withZone);
+  if (Number.isNaN(date.getTime())) return raw;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+document.getElementById("upload-button").addEventListener("click", () => document.getElementById("upload-input").click());
+document.getElementById("upload-input").addEventListener("change", (event) => {
+  if (event.target.files.length) uploadFile(event.target.files[0]);
+});
+const uploadCard = document.getElementById("upload-card");
+uploadCard.addEventListener("dragover", (event) => { event.preventDefault(); uploadCard.classList.add("dragover"); });
+uploadCard.addEventListener("dragleave", () => uploadCard.classList.remove("dragover"));
+uploadCard.addEventListener("drop", (event) => {
+  event.preventDefault();
+  uploadCard.classList.remove("dragover");
+  if (event.dataTransfer.files.length) uploadFile(event.dataTransfer.files[0]);
+});
+document.getElementById("run-form").addEventListener("submit", (event) => {
+  if (!currentDocument) { event.preventDefault(); toast("upload a document first", "error"); return; }
+  startRun(event);
+});
+/* v2: steppers (Sections / Questions per section) and the Setup | Results switch (tablet / phone) */
+document.querySelectorAll(".stepper button").forEach((button) => {
+  button.addEventListener("click", () => {
+    const input = document.getElementById(button.dataset.target);
+    if (!input) return;
+    try { Number(button.dataset.dir) > 0 ? input.stepUp() : input.stepDown(); } catch (err) { /* empty value */ }
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+});
+function setGenView(view) {
+  document.getElementById("gen-layout").dataset.view = view;
+  document.querySelectorAll(".gen-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+}
+document.querySelectorAll(".gen-switch button").forEach((b) => b.addEventListener("click", () => setGenView(b.dataset.view)));
+
+document.getElementById("run-cancel").addEventListener("click", async () => {
+  if (!activeJobId) return;
+  try {
+    await api(`/api/jobs/${activeJobId}/cancel`, { method: "POST" });
+    toast("cancel requested");
+  } catch (err) { toast(err.message, "error"); }
+});
+["bank-filter-type", "bank-filter-search", "bank-filter-document"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", loadBank);
+});
+document.getElementById("bank-filter-search").addEventListener("input", debounce(loadBank, 300));
+document.getElementById("settings-save").addEventListener("click", saveSettings);
+document.getElementById("settings-reset-all").addEventListener("click", resetAllSettings);
+document.getElementById("theme-select").addEventListener("change", (event) => {
+  applyTheme(event.target.value);
+  localStorage.setItem("ui.theme", event.target.value);   // synchronous - survives an instant reload
+  persistAppValue("ui.theme", event.target.value);
+});
+document.getElementById("theme-toggle-header").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  localStorage.setItem("ui.theme", next);
+  persistAppValue("ui.theme", next);
+});
+document.getElementById("language-select").addEventListener("change", (event) => {
+  LANG = event.target.value === "ar" ? "ar" : "en";
+  localStorage.setItem("ui.language", LANG);
+  persistAppValue("ui.language", LANG);
+  applyI18n();
+});
+document.getElementById("language-toggle").addEventListener("click", () => {
+  LANG = LANG === "en" ? "ar" : "en";
+  localStorage.setItem("ui.language", LANG);
+  persistAppValue("ui.language", LANG);
+  applyI18n();
+});
+modelBadge().addEventListener("click", async () => {
+  if (modelMenuIsOpen()) { closeModelMenu(); return; }
+  try {
+    const data = await api("/api/models");
+    openModelMenu(data);
+  } catch (err) {
+    // C33 (D12-a): the daemon is unreachable - the localized note, no options,
+    // no free text (the server keeps rejecting anything off-list anyway).
+    const menu = modelMenu();
+    menu.setAttribute("aria-label", t("model_menu_label"));
+    menu.innerHTML = "";
+    appendMenuNote("model_menu_unreachable");
+    menu.classList.remove("hidden");
+    modelBadge().setAttribute("aria-expanded", "true");
+  }
+});
+
+function debounce(fn, wait) {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+}
+
+/* ============== [BOOT] ============== */
+applyTheme(localStorage.getItem("ui.theme") || "dark");
+scatterWatermark();
+requestAnimationFrame(fpsLoop);
+applyI18n();
+refreshModelsBadge();
+startBadgeTimer();   // C33 (D12-b): one visible-only 5s refresh (the dot follows the model in memory), stopped on hide
+// C30 (V4): a refresh mid-job re-attaches the progress bar + cancel from sessionStorage
+// (validated against the regex + the known kinds); anything else clears the key.
+(function resumeActiveJob() {
+  ["docqa.activeJob", "docqa.activeIngest"].forEach((storeKey) => {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(storeKey) || "null"); }
+    catch (err) { saved = null; }
+    if (!saved) return;
+    const validId = /^[A-Za-z0-9_-]+$/.test(String(saved.job_id || ""));
+    const validKind = saved.kind === "ingest" || saved.kind === "run";
+    if (!validId || !validKind) {
+      try { sessionStorage.removeItem(storeKey); } catch (err) {}
+      return;
+    }
+    api(`/api/jobs/${saved.job_id}`).then((job) => {
+      if (job && ["queued", "running"].includes(job.status)) {
+        pollJob(saved.job_id, saved.kind);
+      } else {
+        try { sessionStorage.removeItem(storeKey); } catch (err) {}
+      }
+    }).catch(() => { try { sessionStorage.removeItem(storeKey); } catch (err) {} });
+  });
+})();
+if (!location.hash) location.hash = "#/generate";
+renderRoute();
+loadLatestGenResults();   // the right half shows the newest run's questions on load
+watchModelLoad();         // point 6a: the model-loading banner from the first second
+</script>
+</body>
+</html>

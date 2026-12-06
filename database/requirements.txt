@@ -1,0 +1,2 @@
+# The database layer uses the Python standard library only (sqlite3 with FTS5).
+# No third-party engine is needed for DocQA v3.0 (light and fast, NFR section 5).

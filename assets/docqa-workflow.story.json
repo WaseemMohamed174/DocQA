@@ -1,0 +1,102 @@
+{
+ "version": 2,
+ "title": "How DocQA turns a document into exam questions",
+ "intro": "Two phases: ingest the file without any model, then let a local LFM3 model outline it and write the questions.",
+ "outro": "Everything runs locally: SQLite for storage, Ollama for the model, one HTML file for the UI.",
+ "scenes": [
+  {
+   "title": "Phase 1 - Ingest (no LLM)",
+   "points": [
+    {
+     "anchor": "upload",
+     "title": "Upload a document",
+     "text": "PDF, DOCX, TXT or MD, up to 500 MB.",
+     "caption": "The file leaves the browser."
+    },
+    {
+     "anchor": "validate",
+     "title": "Check it first",
+     "text": "Extension, size and content hash are verified before anything is stored.",
+     "caption": "The API validates the upload.",
+     "via": "e-upload"
+    },
+    {
+     "anchor": "extract",
+     "title": "Pull out the text",
+     "text": "pypdf and python-docx read the file; no model is involved.",
+     "caption": "Text is extracted."
+    },
+    {
+     "anchor": "chunk",
+     "title": "Split into chunks",
+     "text": "The text becomes numbered chunks that keep their section and page.",
+     "caption": "Text is chunked.",
+     "via": "e-extract"
+    },
+    {
+     "anchor": "chunks_db",
+     "title": "Index and mark ready",
+     "text": "Chunks go into SQLite with an FTS5 index and the document becomes ready.",
+     "caption": "The document is ready.",
+     "via": "e-chunk"
+    }
+   ]
+  },
+  {
+   "title": "Phase 2 - Outline and questions",
+   "points": [
+    {
+     "anchor": "form",
+     "title": "Choose what to generate",
+     "text": "Pick sections, question types and how many per section.",
+     "caption": "The user configures a run."
+    },
+    {
+     "anchor": "outline",
+     "title": "Outline on first use",
+     "text": "If the document has no outline yet, a sample of up to ten chunks is summarised into sections.",
+     "caption": "The outline is built once."
+    },
+    {
+     "anchor": "ollama",
+     "title": "Local LFM3 via Ollama",
+     "text": "The model is warmed up first, then answers each request as JSON.",
+     "caption": "The model never leaves the machine.",
+     "via": "e-outline-llm"
+    },
+    {
+     "anchor": "generate",
+     "title": "One call per section and type",
+     "text": "Each answer is validated, retried or salvaged, then duplicates are dropped.",
+     "caption": "Questions are generated.",
+     "via": "e-outline-gen"
+    },
+    {
+     "anchor": "store",
+     "title": "Save the results",
+     "text": "The outline, the questions and the run statistics are stored in SQLite.",
+     "caption": "Questions are stored.",
+     "via": "e-gen-store"
+    }
+   ]
+  },
+  {
+   "title": "Deliver",
+   "points": [
+    {
+     "anchor": "bank",
+     "title": "Watch and browse",
+     "text": "Progress, tokens per second and the question bank update in the UI.",
+     "caption": "The UI shows the result."
+    },
+    {
+     "anchor": "export",
+     "title": "Export",
+     "text": "Download a run as an HTML or DOCX file.",
+     "caption": "Questions are exported.",
+     "via": "e-export"
+    }
+   ]
+  }
+ ]
+}
